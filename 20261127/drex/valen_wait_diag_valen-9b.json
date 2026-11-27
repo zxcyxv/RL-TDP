@@ -1,0 +1,198 @@
+{
+ "off_line/a": {
+  "top": [
+   [
+    "wait",
+    10
+   ],
+   [
+    "hold Space",
+    5
+   ],
+   [
+    "hold ArrowUp",
+    2
+   ],
+   [
+    "click 50% 96%",
+    1
+   ]
+  ],
+  "p_wait_mean": 0.085
+ },
+ "off_line/b": {
+  "top": [
+   [
+    "hold Space",
+    6
+   ],
+   [
+    "hold ArrowLeft",
+    4
+   ],
+   [
+    "hold ArrowUp",
+    3
+   ],
+   [
+    "hold ArrowLeft and Space",
+    2
+   ]
+  ],
+  "p_wait_mean": 0.039
+ },
+ "off_line/c": {
+  "top": [
+   [
+    "wait",
+    10
+   ],
+   [
+    "hold ArrowUp",
+    3
+   ],
+   [
+    "hold Space",
+    2
+   ],
+   [
+    "click 50% 96%",
+    1
+   ]
+  ],
+  "p_wait_mean": 0.083
+ },
+ "off_line/d": {
+  "top": [
+   [
+    "click 50% 50%",
+    7
+   ],
+   [
+    "hold Space",
+    4
+   ],
+   [
+    "hold ArrowUp",
+    2
+   ],
+   [
+    "click 50% 96%",
+    2
+   ]
+  ],
+  "p_wait_mean": null
+ },
+ "asteroid_capitalist/a": {
+  "top": [
+   [
+    "wait",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.099
+ },
+ "asteroid_capitalist/b": {
+  "top": [
+   [
+    "wait",
+    8
+   ],
+   [
+    "hold ArrowUp and ArrowRight",
+    8
+   ],
+   [
+    "hold ArrowUp and ArrowLeft",
+    2
+   ],
+   [
+    "hold ArrowUp",
+    1
+   ]
+  ],
+  "p_wait_mean": 0.053
+ },
+ "asteroid_capitalist/c": {
+  "top": [
+   [
+    "wait",
+    17
+   ],
+   [
+    "hold w and d",
+    2
+   ],
+   [
+    "hold ArrowUp and ArrowLeft",
+    1
+   ]
+  ],
+  "p_wait_mean": 0.071
+ },
+ "asteroid_capitalist/d": {
+  "top": [
+   [
+    "hold Escape",
+    10
+   ],
+   [
+    "hold w and d",
+    5
+   ],
+   [
+    "hold ArrowUp and ArrowRight",
+    3
+   ],
+   [
+    "hold ArrowUp",
+    1
+   ]
+  ],
+  "p_wait_mean": null
+ },
+ "blarglike/a": {
+  "top": [
+   [
+    "hold ArrowDown",
+    18
+   ],
+   [
+    "wait",
+    2
+   ]
+  ],
+  "p_wait_mean": 0.035
+ },
+ "blarglike/b": {
+  "top": [
+   [
+    "hold ArrowDown",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.016
+ },
+ "blarglike/c": {
+  "top": [
+   [
+    "hold ArrowDown",
+    18
+   ],
+   [
+    "wait",
+    2
+   ]
+  ],
+  "p_wait_mean": 0.048
+ },
+ "blarglike/d": {
+  "top": [
+   [
+    "hold ArrowDown",
+    20
+   ]
+  ],
+  "p_wait_mean": null
+ }
+}

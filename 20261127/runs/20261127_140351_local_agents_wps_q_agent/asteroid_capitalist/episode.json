@@ -1,0 +1,129 @@
+{
+ "game": "asteroid_capitalist",
+ "agent": "local_agents/wps_q_agent.py",
+ "minutes": 10.0,
+ "steps": 516,
+ "status": "ok",
+ "score": 0.050347222222222224,
+ "raw_best": 290,
+ "elapsed_s": 600.0,
+ "video": "/workspace/gga/runs/20261127_140351_local_agents_wps_q_agent/asteroid_capitalist/video/page@a365016a66e2d319fd03ae9f04e55b99.webm",
+ "video_start_s": -15.64,
+ "reading": {
+  "state": "playing",
+  "value": 190,
+  "details": {
+   "player": [
+    1340,
+    250
+   ],
+   "enemies": [
+    [
+     -121,
+     568,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     239,
+     380,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     909,
+     171,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     902,
+     279,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     902,
+     388,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     902,
+     496,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     902,
+     604,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     902,
+     713,
+     "",
+     "ship:spaceShips_003.png"
+    ]
+   ]
+  },
+  "best_value": 290,
+  "best_aggregation": "max",
+  "best_sampling": "browser_animation_frame",
+  "metric_valid": true
+ },
+ "cadence_stats": {
+  "replies": 515,
+  "refused": 0,
+  "skipped": 0,
+  "replaced": 0,
+  "dropped": 0,
+  "relaunches": 0,
+  "reloads": 0,
+  "behind": 0,
+  "lag": {
+   "1": 22,
+   "10": 1,
+   "6": 479,
+   "7": 12,
+   "8": 1
+  }
+ },
+ "render_stats": {
+  "load_s": 16.4,
+  "episode_wall_s": 600.1,
+  "game_s": 600.0,
+  "speed": 1.0,
+  "wall_s": 840.0,
+  "wall_capped_s": null,
+  "input_timeouts": 0,
+  "state_s": {
+   "playing": 590.0,
+   "terminal": 9.1
+  },
+  "observer_failures": null,
+  "reader_lost": null,
+  "hangs": 0,
+  "relaunch_reasons": [],
+  "best_by_minute": [
+   80,
+   90,
+   270,
+   280,
+   280,
+   280,
+   280,
+   280,
+   290,
+   290
+  ],
+  "headless": true,
+  "browser": "148.0.7778.96",
+  "gl_renderer": "ANGLE (Mesa, llvmpipe (LLVM 20.1.2 256 bits), OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5)",
+  "webgl": "enabled",
+  "cpus": 128,
+  "load_1m": 14.9,
+  "cpu_max": "1536000 100000"
+ }
+}

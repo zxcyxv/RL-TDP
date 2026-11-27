@@ -1,0 +1,31 @@
+{
+ "commit": null,
+ "uncommitted": null,
+ "games_json": "827e7180e5d774f6",
+ "games": [
+  "cavebots"
+ ],
+ "agent": "local_agents/random_agent.py",
+ "agent_file": "462ce45c99b81fad",
+ "seeds": "default",
+ "minutes": 3.0,
+ "env": {
+  "GGA_HEADLESS": "1"
+ },
+ "env_not_recorded": [],
+ "host": "8748315d02ae",
+ "cpus": 128,
+ "load_start": [
+  5.74658203125,
+  8.90771484375,
+  8.421875
+ ],
+ "started": "2026-11-27T07:40:00+0000",
+ "finished": "2026-11-27T07:43:17+0000",
+ "load_end": [
+  11.20458984375,
+  9.46875,
+  8.6669921875
+ ],
+ "failed": []
+}

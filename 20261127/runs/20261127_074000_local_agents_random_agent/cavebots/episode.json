@@ -1,0 +1,69 @@
+{
+ "game": "cavebots",
+ "agent": "local_agents/random_agent.py",
+ "minutes": 3.0,
+ "steps": 899,
+ "status": "ok",
+ "score": 0.2592500002133334,
+ "raw_best": 155.55000012800002,
+ "elapsed_s": 180.0,
+ "video": "/workspace/gga/runs/20261127_074000_local_agents_random_agent/cavebots/video/page@62053c97bd425025c1b99e9a9409bf82.webm",
+ "video_start_s": -14.92,
+ "reading": {
+  "state": "playing",
+  "value": 155.55000012800002,
+  "details": {
+   "victory": false,
+   "results": {
+    "victory": false,
+    "duration_s": 0
+   }
+  },
+  "best_value": 155.55000012800002,
+  "best_aggregation": "max",
+  "best_sampling": "browser_animation_frame",
+  "metric_valid": true
+ },
+ "cadence_stats": {
+  "replies": 899,
+  "refused": 0,
+  "skipped": 0,
+  "replaced": 8,
+  "dropped": 0,
+  "relaunches": 0,
+  "reloads": 0,
+  "behind": 0,
+  "lag": {
+   "1": 899
+  }
+ },
+ "render_stats": {
+  "load_s": 16.4,
+  "episode_wall_s": 180.2,
+  "game_s": 180.0,
+  "speed": 0.999,
+  "wall_s": 420.0,
+  "wall_capped_s": null,
+  "input_timeouts": 0,
+  "state_s": {
+   "menu": 23.9,
+   "playing": 154.2
+  },
+  "observer_failures": null,
+  "reader_lost": null,
+  "hangs": 0,
+  "relaunch_reasons": [],
+  "best_by_minute": [
+   35.500000256,
+   94.650000128,
+   154.750000128
+  ],
+  "headless": true,
+  "browser": "148.0.7778.96",
+  "gl_renderer": "ANGLE (Mesa, llvmpipe (LLVM 20.1.2 256 bits), OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5)",
+  "webgl": "enabled",
+  "cpus": 128,
+  "load_1m": 11.2,
+  "cpu_max": "1536000 100000"
+ }
+}

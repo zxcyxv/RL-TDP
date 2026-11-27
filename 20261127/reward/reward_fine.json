@@ -1,0 +1,94 @@
+{
+ "asteroid_capitalist": {
+  "E": {
+   "sign_agree": 0.654,
+   "auc_up": 0.684,
+   "spearman_d": 0.271,
+   "up_detected": 0.594,
+   "false_up": 0.211
+  },
+  "MAP": {
+   "sign_agree": 0.978,
+   "auc_up": 0.982,
+   "spearman_d": 0.934,
+   "up_detected": 0.969,
+   "false_up": 0.014
+  },
+  "LOC": {
+   "sign_agree": 0.989,
+   "auc_up": 0.984,
+   "spearman_d": 0.651,
+   "up_detected": 0.969,
+   "false_up": 0.007
+  }
+ },
+ "blarglike": {
+  "E": {
+   "sign_agree": 0.911,
+   "auc_up": 0.559,
+   "spearman_d": 0.009,
+   "up_detected": 0.429,
+   "false_up": 0.041
+  },
+  "MAP": {
+   "sign_agree": 0.922,
+   "auc_up": 0.788,
+   "spearman_d": 0.465,
+   "up_detected": 0.571,
+   "false_up": 0.017
+  },
+  "LOC": {
+   "sign_agree": 0.922,
+   "auc_up": 0.69,
+   "spearman_d": 0.216,
+   "up_detected": 0.571,
+   "false_up": 0.023
+  }
+ },
+ "cavebots": {
+  "E": {
+   "sign_agree": 0.134,
+   "auc_up": 0.5,
+   "spearman_d": null,
+   "up_detected": 0.0,
+   "false_up": 0.0
+  },
+  "MAP": {
+   "sign_agree": 0.134,
+   "auc_up": 0.5,
+   "spearman_d": null,
+   "up_detected": 0.0,
+   "false_up": 0.0
+  },
+  "LOC": {
+   "sign_agree": 0.134,
+   "auc_up": 0.5,
+   "spearman_d": null,
+   "up_detected": 0.0,
+   "false_up": 0.0
+  }
+ },
+ "off_line": {
+  "E": {
+   "sign_agree": 0.978,
+   "auc_up": 0.971,
+   "spearman_d": 0.708,
+   "up_detected": 0.939,
+   "false_up": 0.0
+  },
+  "MAP": {
+   "sign_agree": 0.983,
+   "auc_up": 0.971,
+   "spearman_d": 0.927,
+   "up_detected": 0.97,
+   "false_up": 0.0
+  },
+  "LOC": {
+   "sign_agree": 0.983,
+   "auc_up": 0.971,
+   "spearman_d": 0.729,
+   "up_detected": 0.97,
+   "false_up": 0.0
+  }
+ }
+}

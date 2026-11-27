@@ -1,0 +1,105 @@
+{
+ "asteroid_capitalist": {
+  "tokens": 528,
+  "a": {
+   "frame": {
+    "menu": {
+     "n": 12,
+     "exact": 1.0,
+     "within10%": 0.0
+    },
+    "playing": {
+     "n": 126,
+     "exact": 0.857,
+     "within10%": 0.865
+    },
+    "terminal": {
+     "n": 42,
+     "exact": 1.0,
+     "within10%": 1.0
+    }
+   },
+   "pairs": {
+    "sign_agree": 0.927,
+    "up_detected": 0.969,
+    "false_up": 0.041
+   }
+  }
+ },
+ "blarglike": {
+  "tokens": 573,
+  "a": {
+   "frame": {
+    "menu": {
+     "n": 2,
+     "exact": 1.0,
+     "within10%": 0.0
+    },
+    "playing": {
+     "n": 158,
+     "exact": 0.943,
+     "within10%": 0.943
+    },
+    "terminal": {
+     "n": 20,
+     "exact": 0.75,
+     "within10%": 0.75
+    }
+   },
+   "pairs": {
+    "sign_agree": 0.905,
+    "up_detected": 0.286,
+    "false_up": 0.035
+   }
+  }
+ },
+ "cavebots": {
+  "tokens": 583,
+  "a": {
+   "frame": {
+    "menu": {
+     "n": 25,
+     "exact": 1.0,
+     "within10%": 0.0
+    },
+    "playing": {
+     "n": 155,
+     "exact": 0.006,
+     "within10%": 0.026
+    }
+   },
+   "pairs": {
+    "sign_agree": 0.156,
+    "up_detected": 0.026,
+    "false_up": 0.0
+   }
+  }
+ },
+ "off_line": {
+  "tokens": 548,
+  "a": {
+   "frame": {
+    "menu": {
+     "n": 4,
+     "exact": 0.0,
+     "within10%": 1.0
+    },
+    "playing": {
+     "n": 72,
+     "exact": 0.917,
+     "within10%": 0.944
+    },
+    "terminal": {
+     "n": 104,
+     "exact": 1.0,
+     "within10%": 1.0
+    }
+   },
+   "pairs": {
+    "sign_agree": 0.983,
+    "up_detected": 0.97,
+    "false_up": 0.0
+   }
+  }
+ }
+}

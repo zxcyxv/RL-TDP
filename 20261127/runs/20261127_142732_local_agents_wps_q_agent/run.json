@@ -1,0 +1,34 @@
+{
+ "commit": null,
+ "uncommitted": null,
+ "games_json": "827e7180e5d774f6",
+ "games": [
+  "asteroid_capitalist"
+ ],
+ "agent": "local_agents/wps_q_agent.py",
+ "agent_file": "b5458952721fc8b6",
+ "seeds": "default",
+ "minutes": 10.0,
+ "env": {
+  "GGA_HEADLESS": "1"
+ },
+ "env_not_recorded": [
+  "GGA_EXPOSE_STATE",
+  "GGA_LOG_DETAILS"
+ ],
+ "host": "8748315d02ae",
+ "cpus": 128,
+ "load_start": [
+  12.00732421875,
+  14.54638671875,
+  13.10693359375
+ ],
+ "started": "2026-11-27T14:27:32+0000",
+ "finished": "2026-11-27T14:38:06+0000",
+ "load_end": [
+  13.28662109375,
+  11.912109375,
+  12.501953125
+ ],
+ "failed": []
+}

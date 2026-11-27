@@ -1,0 +1,91 @@
+{
+ "gpu": "NVIDIA GeForce RTX 5090",
+ "torch": "2.15.0+cu132",
+ "load_s": 30.264332588005345,
+ "mem_loaded_gib": 25.94905662536621,
+ "repeat": 5,
+ "example_answers": {
+  "team": {
+   "type": "choice",
+   "probabilities": {
+    "billing": 0.9992394088313143,
+    "technical": 0.00017081417286331717,
+    "other": 0.0005897769958223303
+   },
+   "choice": "billing",
+   "confidence": 0.9988591132469715
+  },
+  "refund": {
+   "type": "noul",
+   "noul": 0.9983106352999733
+  },
+  "urgency": {
+   "type": "score",
+   "probabilities": {
+    "0": 0.015240791211163278,
+    "1": 0.3173279157355579,
+    "2": 0.6674312930532789
+   },
+   "legend": {
+    "0": "Routine",
+    "1": "Soon",
+    "2": "Urgent"
+   },
+   "score": 1.6521905018421157,
+   "confidence": 0.4782857527631732
+  }
+ },
+ "example_3q_batch": {
+  "tokens": 121,
+  "n_rows": 3,
+  "prepare_s_median": 0.0012344249989837408,
+  "total_s_median": 0.17623459198512137,
+  "total_s_min": 0.1755161210312508,
+  "total_s_max": 0.1762918010354042
+ },
+ "frame_x1_255opt": {
+  "tokens": 5145,
+  "n_rows": 1,
+  "prepare_s_median": 0.027874044026248157,
+  "total_s_median": 1.3648617939907126,
+  "total_s_min": 1.3644624569569714,
+  "total_s_max": 1.3671913919970393,
+  "image_size": [
+   1600,
+   900
+  ]
+ },
+ "frame_x0.5_255opt": {
+  "tokens": 4095,
+  "n_rows": 1,
+  "prepare_s_median": 0.012611248006578535,
+  "total_s_median": 0.988741195993498,
+  "total_s_min": 0.9878878199961036,
+  "total_s_max": 0.9971432790043764,
+  "image_size": [
+   800,
+   450
+  ]
+ },
+ "frame_x0.25_255opt": {
+  "tokens": 3829,
+  "n_rows": 1,
+  "prepare_s_median": 0.010517851973418146,
+  "total_s_median": 0.9151904530008323,
+  "total_s_min": 0.9146299049607478,
+  "total_s_max": 0.9165982440463267,
+  "image_size": [
+   400,
+   225
+  ]
+ },
+ "text_only_255opt": {
+  "tokens": 3743,
+  "n_rows": 1,
+  "prepare_s_median": 0.006905505957547575,
+  "total_s_median": 0.8850807370035909,
+  "total_s_min": 0.8841402740217745,
+  "total_s_max": 0.8869100310257636
+ },
+ "peak_mem_gib": 27.08678436279297
+}

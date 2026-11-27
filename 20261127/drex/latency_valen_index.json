@@ -1,0 +1,45 @@
+{
+ "load_s": 2.4987865219591185,
+ "mem_loaded_gib": 8.579699516296387,
+ "action": {
+  "median_s": 0.25254705001134425,
+  "min": 0.2518425399903208,
+  "max": 0.35042421508114785,
+  "usage": {
+   "input_tokens": 3606,
+   "output_tokens": 0
+  },
+  "internal": {
+   "compute_tokens": 3606
+  },
+  "action_top": "0"
+ },
+ "read": {
+  "median_s": 0.2760769509477541,
+  "min": 0.2760589199606329,
+  "max": 0.30315119901206344,
+  "usage": {
+   "input_tokens": 3961,
+   "output_tokens": 0
+  },
+  "internal": {
+   "compute_tokens": 3961
+  },
+  "read_top": "78"
+ },
+ "action+read": {
+  "median_s": 0.553299846011214,
+  "min": 0.5521475630812347,
+  "max": 0.5585994510911405,
+  "usage": {
+   "input_tokens": 7105,
+   "output_tokens": 0
+  },
+  "internal": {
+   "compute_tokens": 7105
+  },
+  "read_top": "23",
+  "action_top": "0"
+ },
+ "peak_mem_gib": 9.494023323059082
+}

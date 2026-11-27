@@ -1,0 +1,62 @@
+{
+ "game": "asteroid_capitalist",
+ "agent": "local_agents/wps_agent.py",
+ "minutes": 3.0,
+ "steps": 899,
+ "status": "ok",
+ "score": 0.078125,
+ "raw_best": 450,
+ "elapsed_s": 180.0,
+ "video": "/workspace/gga/runs/20261127_124858_local_agents_wps_agent/asteroid_capitalist/video/page@9f0afc0536a33ec59e6a073a79f3a97b.webm",
+ "video_start_s": -15.66,
+ "reading": {
+  "state": "terminal",
+  "value": 450,
+  "best_value": 450,
+  "best_aggregation": "max",
+  "best_sampling": "browser_animation_frame",
+  "metric_valid": true
+ },
+ "cadence_stats": {
+  "replies": 899,
+  "refused": 0,
+  "skipped": 0,
+  "replaced": 0,
+  "dropped": 0,
+  "relaunches": 0,
+  "reloads": 0,
+  "behind": 0,
+  "lag": {
+   "1": 899
+  }
+ },
+ "render_stats": {
+  "load_s": 16.4,
+  "episode_wall_s": 694.4,
+  "game_s": 180.0,
+  "speed": 0.259,
+  "wall_s": 36240.0,
+  "wall_capped_s": null,
+  "input_timeouts": 0,
+  "state_s": {
+   "playing": 60.8,
+   "terminal": 118.2
+  },
+  "observer_failures": null,
+  "reader_lost": null,
+  "hangs": 0,
+  "relaunch_reasons": [],
+  "best_by_minute": [
+   450,
+   450,
+   450
+  ],
+  "headless": true,
+  "browser": "148.0.7778.96",
+  "gl_renderer": "ANGLE (Mesa, llvmpipe (LLVM 20.1.2 256 bits), OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5)",
+  "webgl": "enabled",
+  "cpus": 128,
+  "load_1m": 7.7,
+  "cpu_max": "1536000 100000"
+ }
+}

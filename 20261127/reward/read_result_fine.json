@@ -1,0 +1,168 @@
+{
+ "asteroid_capitalist": {
+  "frames": 180,
+  "frame[menu]": {
+   "n": 12,
+   "hit": 0.0,
+   "within1": 0.0,
+   "mean_abs_err_symlog": 2.066,
+   "mean_p_none": 0.992,
+   "none_is_top": 1.0,
+   "spearman_l_v": null
+  },
+  "frame[playing]": {
+   "n": 126,
+   "hit": 0.913,
+   "within1": 0.992,
+   "mean_abs_err_symlog": 0.1,
+   "mean_p_none": 0.002,
+   "none_is_top": 0.008,
+   "spearman_l_v": 0.985
+  },
+  "frame[terminal]": {
+   "n": 42,
+   "hit": 0.952,
+   "within1": 1.0,
+   "mean_abs_err_symlog": 0.319,
+   "mean_p_none": 0.0,
+   "none_is_top": 0.0,
+   "spearman_l_v": null
+  },
+  "pairs": {
+   "n": 179,
+   "d_sign": {
+    "0": 146,
+    "1": 32,
+    "-1": 1
+   },
+   "A_sign_agree": 0.581,
+   "B_sign_agree": 0.101,
+   "A_auc_up": 0.664,
+   "B_auc_up": 0.517,
+   "A_spearman_d": 0.243,
+   "B_spearman_d": 0.032
+  }
+ },
+ "blarglike": {
+  "frames": 180,
+  "frame[menu]": {
+   "n": 2,
+   "hit": 0.0,
+   "within1": 0.0,
+   "mean_abs_err_symlog": 2.158,
+   "mean_p_none": 0.756,
+   "none_is_top": 1.0,
+   "spearman_l_v": null
+  },
+  "frame[playing]": {
+   "n": 158,
+   "hit": 0.968,
+   "within1": 0.994,
+   "mean_abs_err_symlog": 0.061,
+   "mean_p_none": 0.002,
+   "none_is_top": 0.0,
+   "spearman_l_v": 0.548
+  },
+  "frame[terminal]": {
+   "n": 20,
+   "hit": 0.8,
+   "within1": 0.95,
+   "mean_abs_err_symlog": 0.38,
+   "mean_p_none": 0.015,
+   "none_is_top": 0.0,
+   "spearman_l_v": 0.178
+  },
+  "pairs": {
+   "n": 179,
+   "d_sign": {
+    "0": 167,
+    "1": 7,
+    "-1": 5
+   },
+   "A_sign_agree": 0.905,
+   "B_sign_agree": 0.045,
+   "A_auc_up": 0.561,
+   "B_auc_up": 0.42,
+   "A_spearman_d": 0.009,
+   "B_spearman_d": -0.198
+  }
+ },
+ "cavebots": {
+  "frames": 180,
+  "frame[menu]": {
+   "n": 25,
+   "hit": 0.0,
+   "within1": 0.0,
+   "mean_abs_err_symlog": 3.874,
+   "mean_p_none": 0.997,
+   "none_is_top": 1.0,
+   "spearman_l_v": null
+  },
+  "frame[playing]": {
+   "n": 155,
+   "hit": 0.0,
+   "within1": 0.0,
+   "mean_abs_err_symlog": 2.535,
+   "mean_p_none": 0.92,
+   "none_is_top": 0.987,
+   "spearman_l_v": 0.431
+  },
+  "pairs": {
+   "n": 179,
+   "d_sign": {
+    "0": 24,
+    "1": 155
+   },
+   "A_sign_agree": 0.441,
+   "B_sign_agree": 0.508,
+   "A_auc_up": 0.46,
+   "B_auc_up": 0.464,
+   "A_spearman_d": -0.02,
+   "B_spearman_d": -0.012
+  }
+ },
+ "off_line": {
+  "frames": 180,
+  "frame[menu]": {
+   "n": 4,
+   "hit": 1.0,
+   "within1": 1.0,
+   "mean_abs_err_symlog": 0.003,
+   "mean_p_none": 0.0,
+   "none_is_top": 0.0,
+   "spearman_l_v": null
+  },
+  "frame[playing]": {
+   "n": 72,
+   "hit": 0.917,
+   "within1": 0.972,
+   "mean_abs_err_symlog": 0.07,
+   "mean_p_none": 0.0,
+   "none_is_top": 0.0,
+   "spearman_l_v": 0.891
+  },
+  "frame[terminal]": {
+   "n": 104,
+   "hit": 1.0,
+   "within1": 1.0,
+   "mean_abs_err_symlog": 0.001,
+   "mean_p_none": 0.0,
+   "none_is_top": 0.0,
+   "spearman_l_v": 0.973
+  },
+  "pairs": {
+   "n": 179,
+   "d_sign": {
+    "0": 132,
+    "1": 33,
+    "-1": 14
+   },
+   "A_sign_agree": 0.978,
+   "B_sign_agree": 0.592,
+   "A_auc_up": 0.971,
+   "B_auc_up": 0.578,
+   "A_spearman_d": 0.708,
+   "B_spearman_d": 0.214
+  }
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "off_line/a": {
+  "top": [
+   [
+    "wait",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.416
+ },
+ "off_line/b": {
+  "top": [
+   [
+    "wait",
+    12
+   ],
+   [
+    "hold Space",
+    7
+   ],
+   [
+    "click 50% 96%",
+    1
+   ]
+  ],
+  "p_wait_mean": 0.306
+ },
+ "off_line/c": {
+  "top": [
+   [
+    "wait",
+    18
+   ],
+   [
+    "hold Space",
+    2
+   ]
+  ],
+  "p_wait_mean": 0.366
+ },
+ "off_line/d": {
+  "top": [
+   [
+    "hold Space",
+    20
+   ]
+  ],
+  "p_wait_mean": null
+ },
+ "asteroid_capitalist/a": {
+  "top": [
+   [
+    "wait",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.917
+ },
+ "asteroid_capitalist/b": {
+  "top": [
+   [
+    "wait",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.922
+ },
+ "asteroid_capitalist/c": {
+  "top": [
+   [
+    "wait",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.899
+ },
+ "asteroid_capitalist/d": {
+  "top": [
+   [
+    "click 50% 50%",
+    10
+   ],
+   [
+    "hold ArrowUp",
+    6
+   ],
+   [
+    "hold ArrowUp and ArrowRight",
+    3
+   ],
+   [
+    "click 50% 81%",
+    1
+   ]
+  ],
+  "p_wait_mean": null
+ },
+ "blarglike/a": {
+  "top": [
+   [
+    "wait",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.622
+ },
+ "blarglike/b": {
+  "top": [
+   [
+    "wait",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.606
+ },
+ "blarglike/c": {
+  "top": [
+   [
+    "wait",
+    20
+   ]
+  ],
+  "p_wait_mean": 0.537
+ },
+ "blarglike/d": {
+  "top": [
+   [
+    "hold ArrowDown and ArrowRight",
+    17
+   ],
+   [
+    "hold ArrowDown",
+    2
+   ],
+   [
+    "click 50% 50%",
+    1
+   ]
+  ],
+  "p_wait_mean": null
+ }
+}
