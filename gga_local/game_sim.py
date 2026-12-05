@@ -311,6 +311,10 @@ class Game:
                 "max_keys": MAX_KEYS, "max_steps": MAX_STEPS}
         if os.environ.get("GGA_EXPOSE_STATE") == "1" and self.reading:   # LOCAL COMPARISON ONLY: reader state
             info["local_state"] = self.reading.get("state")
+            info["local_value"] = self.reading.get("value")   # LOCAL ONLY: reader score (REWARD_SRC=reader)
+            det = self.reading.get("details")
+            if isinstance(det, dict):                   # LOCAL ONLY: entity positions (teacher in wps_q_agent)
+                info["local_details"] = {"player": det.get("player"), "enemies": det.get("enemies")}
         if self.spec.published:            # every other game's name is withheld, as in the evaluation
             info = {"game_id": self.spec.id, "title": self.spec.title, "genre": self.spec.genre,
                     **info}
