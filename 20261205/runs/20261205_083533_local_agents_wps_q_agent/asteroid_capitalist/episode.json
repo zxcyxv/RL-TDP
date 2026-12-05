@@ -1,0 +1,157 @@
+{
+ "game": "asteroid_capitalist",
+ "agent": "local_agents/wps_q_agent.py",
+ "minutes": 10.0,
+ "steps": 765,
+ "status": "ok",
+ "score": 0.05555555555555555,
+ "raw_best": 320,
+ "elapsed_s": 600.0,
+ "video": "/workspace/gga/runs/20261205_083533_local_agents_wps_q_agent/asteroid_capitalist/video/page@3aa499bcbca3a6d2fabf50baa74fefbf.webm",
+ "video_start_s": -15.71,
+ "reading": {
+  "state": "playing",
+  "value": 160,
+  "details": {
+   "player": [
+    1558,
+    250
+   ],
+   "enemies": [
+    [
+     -128,
+     375,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     -73,
+     438,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     -11,
+     500,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     52,
+     563,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     114,
+     625,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     177,
+     688,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     639,
+     531,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     764,
+     655,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     827,
+     647,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     889,
+     591,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     952,
+     500,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1084,
+     298,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1209,
+     248,
+     "",
+     "ship:spaceShips_001.png"
+    ]
+   ]
+  },
+  "best_value": 320,
+  "best_aggregation": "max",
+  "best_sampling": "browser_animation_frame",
+  "metric_valid": true
+ },
+ "cadence_stats": {
+  "replies": 764,
+  "refused": 0,
+  "skipped": 0,
+  "replaced": 0,
+  "dropped": 0,
+  "relaunches": 0,
+  "reloads": 0,
+  "behind": 0,
+  "lag": {
+   "1": 22,
+   "10": 1,
+   "4": 741
+  }
+ },
+ "render_stats": {
+  "load_s": 17.1,
+  "episode_wall_s": 600.1,
+  "game_s": 600.0,
+  "speed": 1.0,
+  "wall_s": 840.0,
+  "wall_capped_s": null,
+  "input_timeouts": 0,
+  "state_s": {
+   "playing": 593.5,
+   "terminal": 5.0
+  },
+  "observer_failures": null,
+  "reader_lost": null,
+  "hangs": 0,
+  "relaunch_reasons": [],
+  "best_by_minute": [
+   170,
+   210,
+   260,
+   320,
+   320,
+   320,
+   320,
+   320,
+   320,
+   320
+  ],
+  "headless": true,
+  "browser": "148.0.7778.96",
+  "gl_renderer": "ANGLE (Mesa, llvmpipe (LLVM 20.1.2 256 bits), OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5)",
+  "webgl": "enabled",
+  "cpus": 16,
+  "load_1m": 3.0,
+  "cpu_max": "1536000 100000"
+ }
+}

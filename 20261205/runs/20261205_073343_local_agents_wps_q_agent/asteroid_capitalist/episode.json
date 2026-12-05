@@ -1,0 +1,225 @@
+{
+ "game": "asteroid_capitalist",
+ "agent": "local_agents/wps_q_agent.py",
+ "minutes": 10.0,
+ "steps": 460,
+ "status": "ok",
+ "score": 0.024305555555555556,
+ "raw_best": 140,
+ "elapsed_s": 600.0,
+ "video": "/workspace/gga/runs/20261205_073343_local_agents_wps_q_agent/asteroid_capitalist/video/page@f828855622c41b88d086b32866bc89c1.webm",
+ "video_start_s": -15.61,
+ "reading": {
+  "state": "playing",
+  "value": 120,
+  "details": {
+   "player": [
+    83,
+    250
+   ],
+   "enemies": [
+    [
+     -151,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     -33,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     29,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     92,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     -143,
+     838,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     -26,
+     838,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     37,
+     838,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     99,
+     838,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     904,
+     192,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     967,
+     100,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1029,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1092,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1154,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1217,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1279,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1342,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1504,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1567,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1629,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1692,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1754,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1817,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1879,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     1942,
+     63,
+     "",
+     "ship:spaceShips_001.png"
+    ]
+   ]
+  },
+  "best_value": 140,
+  "best_aggregation": "max",
+  "best_sampling": "browser_animation_frame",
+  "metric_valid": true
+ },
+ "cadence_stats": {
+  "replies": 459,
+  "refused": 0,
+  "skipped": 0,
+  "replaced": 0,
+  "dropped": 0,
+  "relaunches": 0,
+  "reloads": 0,
+  "behind": 0,
+  "lag": {
+   "1": 20,
+   "197": 1,
+   "6": 291,
+   "7": 146,
+   "8": 1
+  }
+ },
+ "render_stats": {
+  "load_s": 17.1,
+  "episode_wall_s": 600.0,
+  "game_s": 600.0,
+  "speed": 1.0,
+  "wall_s": 840.0,
+  "wall_capped_s": null,
+  "input_timeouts": 0,
+  "state_s": {
+   "playing": 591.5,
+   "terminal": 7.0
+  },
+  "observer_failures": null,
+  "reader_lost": null,
+  "hangs": 0,
+  "relaunch_reasons": [],
+  "best_by_minute": [
+   30,
+   140,
+   140,
+   140,
+   140,
+   140,
+   140,
+   140,
+   140,
+   140
+  ],
+  "headless": true,
+  "browser": "148.0.7778.96",
+  "gl_renderer": "ANGLE (Mesa, llvmpipe (LLVM 20.1.2 256 bits), OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5)",
+  "webgl": "enabled",
+  "cpus": 16,
+  "load_1m": 6.6,
+  "cpu_max": "1536000 100000"
+ }
+}
