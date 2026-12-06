@@ -1,0 +1,118 @@
+{
+ "game": "asteroid_capitalist",
+ "agent": "local_agents/gdn_q_agent.py",
+ "minutes": 3.0,
+ "steps": 899,
+ "status": "ok",
+ "score": 0.10069444444444445,
+ "raw_best": 580,
+ "elapsed_s": 180.0,
+ "video": "/workspace/gga/runs/20261206_070124_local_agents_gdn_q_agent/asteroid_capitalist/video/page@22811578fc0b605d12b44b70aa52d0af.webm",
+ "video_start_s": -15.63,
+ "reading": {
+  "state": "playing",
+  "value": 580,
+  "details": {
+   "player": [
+    83,
+    858
+   ],
+   "enemies": [
+    [
+     -103,
+     838,
+     "",
+     "ship:spaceShips_001.png"
+    ],
+    [
+     609,
+     292,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     602,
+     400,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     602,
+     508,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     1209,
+     292,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     1202,
+     400,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     1202,
+     508,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     1202,
+     617,
+     "",
+     "ship:spaceShips_003.png"
+    ]
+   ]
+  },
+  "best_value": 580,
+  "best_aggregation": "max",
+  "best_sampling": "browser_animation_frame",
+  "metric_valid": true
+ },
+ "cadence_stats": {
+  "replies": 899,
+  "refused": 0,
+  "skipped": 0,
+  "replaced": 0,
+  "dropped": 0,
+  "relaunches": 0,
+  "reloads": 0,
+  "behind": 0,
+  "lag": {
+   "1": 899
+  }
+ },
+ "render_stats": {
+  "load_s": 16.9,
+  "episode_wall_s": 874.0,
+  "game_s": 180.0,
+  "speed": 0.206,
+  "wall_s": 36240.0,
+  "wall_capped_s": null,
+  "input_timeouts": 0,
+  "state_s": {
+   "playing": 178.4,
+   "terminal": 0.7
+  },
+  "observer_failures": null,
+  "reader_lost": null,
+  "hangs": 0,
+  "relaunch_reasons": [],
+  "best_by_minute": [
+   390,
+   470,
+   570
+  ],
+  "headless": true,
+  "browser": "148.0.7778.96",
+  "gl_renderer": "ANGLE (Mesa, llvmpipe (LLVM 20.1.2 256 bits), OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5)",
+  "webgl": "enabled",
+  "cpus": 8,
+  "load_1m": 2.2,
+  "cpu_max": "768000 100000"
+ }
+}

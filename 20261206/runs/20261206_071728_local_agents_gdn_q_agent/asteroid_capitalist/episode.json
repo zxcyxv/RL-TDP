@@ -1,0 +1,100 @@
+{
+ "game": "asteroid_capitalist",
+ "agent": "local_agents/gdn_q_agent.py",
+ "minutes": 3.0,
+ "steps": 899,
+ "status": "ok",
+ "score": 0.1076388888888889,
+ "raw_best": 620,
+ "elapsed_s": 180.0,
+ "video": "/workspace/gga/runs/20261206_071728_local_agents_gdn_q_agent/asteroid_capitalist/video/page@093bf9221bef6cf8e9f0249e64a723fb.webm",
+ "video_start_s": -15.6,
+ "reading": {
+  "state": "playing",
+  "value": 220,
+  "details": {
+   "player": [
+    -417,
+    -417
+   ],
+   "enemies": [
+    [
+     1449,
+     171,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     1442,
+     279,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     1442,
+     388,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     1442,
+     496,
+     "",
+     "ship:spaceShips_003.png"
+    ],
+    [
+     1449,
+     713,
+     "",
+     "ship:spaceShips_003.png"
+    ]
+   ]
+  },
+  "best_value": 620,
+  "best_aggregation": "max",
+  "best_sampling": "browser_animation_frame",
+  "metric_valid": true
+ },
+ "cadence_stats": {
+  "replies": 899,
+  "refused": 0,
+  "skipped": 0,
+  "replaced": 0,
+  "dropped": 0,
+  "relaunches": 0,
+  "reloads": 0,
+  "behind": 0,
+  "lag": {
+   "1": 899
+  }
+ },
+ "render_stats": {
+  "load_s": 17.0,
+  "episode_wall_s": 869.8,
+  "game_s": 180.0,
+  "speed": 0.207,
+  "wall_s": 36240.0,
+  "wall_capped_s": null,
+  "input_timeouts": 0,
+  "state_s": {
+   "playing": 178.0,
+   "terminal": 1.2
+  },
+  "observer_failures": null,
+  "reader_lost": null,
+  "hangs": 0,
+  "relaunch_reasons": [],
+  "best_by_minute": [
+   460,
+   620,
+   620
+  ],
+  "headless": true,
+  "browser": "148.0.7778.96",
+  "gl_renderer": "ANGLE (Mesa, llvmpipe (LLVM 20.1.2 256 bits), OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5)",
+  "webgl": "enabled",
+  "cpus": 8,
+  "load_1m": 2.2,
+  "cpu_max": "768000 100000"
+ }
+}
