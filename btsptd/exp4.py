@@ -255,35 +255,45 @@ def figures() -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    lr = json.loads((OUT / "learn.json").read_text())
+    pre = json.loads((OUT / "learn.json").read_text())
+    post = json.loads((OUT / "learn_global.json").read_text())
     cap = json.loads((OUT / "capacity.json").read_text())
+    fix = json.loads((OUT / "lstd.json").read_text())
     FIG.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
-    ax = axes[0]
+    fig, axes = plt.subplots(1, 3, figsize=(15, 3.9))
+    for ax, lr, title in ((axes[0], pre, "pre-registered: per-sample step α/‖e‖²"),
+                          (axes[1], post, "post-hoc: global step α/mean‖e‖²")):
+        for name, c in COLORS.items():
+            y = lr[name]["curve"]
+            x = np.arange(1, len(y) + 1) * 10 * BATCH * T / 1000
+            ax.plot(x, y, color=c, lw=1.6, label=name)
+            if name != "Q1 relu(cur)":
+                lab = "Q0 ≈ Q1" if name == "Q0 cur" else name
+                dy = {"Q2 hist": 5, "Q3 relu(hist)": -5}.get(name, 0) if lr is post else 0
+                ax.annotate(lab, (x[-1], y[-1]), xytext=(4, dy), textcoords="offset points", fontsize=7, va="center")
+        ax.set_yscale("log")
+        ax.set_xlim(0, x[-1] * 1.22)
+        ax.set_xlabel("transitions (thousands)")
+        ax.set_ylabel("map error (test, 20 episodes)")
+        ax.set_title(title, fontsize=9)
     for name, c in COLORS.items():
-        y = lr[name]["curve"]
-        x = np.arange(1, len(y) + 1) * 10 * BATCH * T / 1000
-        ax.plot(x, y, color=c, lw=1.6, label=f"{name} (TD)")
-        ax.axhline(cap[CAP_KEY[name]]["map_err"], color=c, lw=1.0, ls="--")
-        ax.annotate(name, (x[-1], y[-1]), xytext=(4, 0), textcoords="offset points", fontsize=7, va="center")
-    ax.set_yscale("log")
-    ax.set_xlabel("transitions (thousands)")
-    ax.set_ylabel("map error (test, 20 episodes)")
-    ax.set_title("TD learning (solid) vs ridge capacity (dashed)", fontsize=9)
-    ax.grid(alpha=0.25, lw=0.5)
-    ax.set_xlim(0, x[-1] * 1.18)
-    ax = axes[1]
+        axes[1].axhline(cap[CAP_KEY[name]]["map_err"], color=c, lw=0.9, ls="--")
+    axes[1].text(5, cap[CAP_KEY["Q3 relu(hist)"]]["map_err"] * 1.05, "dashed: ridge capacity", fontsize=7)
+    ax = axes[2]
     centers = np.linspace(VMIN, VMAX, 5)[:-1] + (VMAX - VMIN) / 8
-    for name, c in COLORS.items():
-        ax.plot(centers, lr[name]["speed"], color=c, lw=1.6, marker="o", ms=5, label=name)
-        ax.plot(centers, cap[CAP_KEY[name]]["speed"], color=c, lw=1.0, ls="--", marker="o", ms=4, mfc="white")
+    for name, key, c in (("Q0 cur", "Q0 cur", COLORS["Q0 cur"]),
+                         ("Q3 relu(hist)", "Q3 relu(hist) F=2000", COLORS["Q3 relu(hist)"])):
+        ax.plot(centers, post[name]["speed"], color=c, lw=1.6, marker="o", ms=5, label=f"{name}: TD (post-hoc)")
+        ax.plot(centers, fix[key]["speed"], color=c, lw=1.2, ls=":", marker="s", ms=5, label=f"{name}: TD fixed point")
+        ax.plot(centers, cap[key]["speed"], color=c, lw=0.9, ls="--", marker="o", ms=4, mfc="white",
+                label=f"{name}: ridge capacity")
     ax.set_xlabel("speed bin center (bins/step)")
     ax.set_ylabel("map error (test, 100 episodes)")
-    ax.set_title("error by speed: TD (solid) / capacity (dashed)", fontsize=9)
+    ax.set_title("error by speed", fontsize=9)
     ax.set_ylim(0, None)
-    ax.grid(alpha=0.25, lw=0.5)
-    ax.legend(fontsize=7, frameon=False)
+    ax.legend(fontsize=7, frameon=False, loc="center left", bbox_to_anchor=(0.0, 0.43))
     for a in axes:
+        a.grid(alpha=0.25, lw=0.5)
         a.spines[["top", "right"]].set_visible(False)
     fig.tight_layout()
     fig.savefig(FIG / "fig1_learning_and_speed.png", dpi=150)
