@@ -59,3 +59,24 @@ def test_head_learns_delayed_choice():
         head.observe(float(k == c), True)
         correct.append(k == c)
     assert np.mean(correct[-100:]) > 0.9
+
+
+def test_whitening_refresh_preserves_q():
+    """백색화 행렬을 새로 고쳐도 (클립이 안 걸리는 입력에서) Q가 바뀌지 않는다."""
+    from btsptd.head import TraceQHead
+
+    rng = np.random.default_rng(0)
+    A = rng.standard_normal((8, 8))
+    sample = lambda: A @ rng.standard_normal(8) * 0.3 + 1.0
+    head = TraceQHead(d=8, n_slots=3, whiten=True)
+    for _ in range(300):
+        head.features(sample())
+    head.W = rng.standard_normal(head.W.shape)
+    x = sample()
+    for _ in range(2):                         # 첫 갱신(표준화→백색화)과 그 다음 갱신
+        q0 = head.W @ head.features(x, update_stats=False)
+        head._refresh_whitening()
+        q1 = head.W @ head.features(x, update_stats=False)
+        assert np.abs(q1 - q0).max() < 1e-9
+        for _ in range(100):
+            head.features(sample())

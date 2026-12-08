@@ -16,8 +16,10 @@ import numpy as np
 class TraceQHead:
     def __init__(self, d: int, n_slots: int = 255, alpha: float = 0.3, lam: float = 0.9,
                  gamma: float = 0.97, tau: float = 0.05, normalize: bool = True,
-                 ema: float = 1e-3, clip: float = 5.0, seed: int = 0):
+                 ema: float = 1e-3, clip: float = 5.0, whiten: bool = False,
+                 refresh: int = 200, shrink: float = 1e-2, seed: int = 0):
         self.d, self.n_slots = d, n_slots
+        self.whiten, self.refresh, self.shrink = whiten, refresh, shrink
         self.alpha, self.lam, self.gamma, self.tau = alpha, lam, gamma, tau
         self.normalize, self.ema, self.clip = normalize, ema, clip
         self.rng = np.random.default_rng(seed)
@@ -26,6 +28,11 @@ class TraceQHead:
         self.mu = np.zeros(d)
         self.var = np.ones(d)
         self.n_seen = 0
+        if whiten:                                 # 온라인 백색화 (2b단계)
+            self.C = np.zeros((d, d))
+            self.M = None                          # None이면 아직 차원별 표준화
+            self.mu_bar = np.zeros(d)
+            self.since = 0
         self.begin_episode()
 
     # ---- 특징 ----
@@ -39,11 +46,37 @@ class TraceQHead:
             diff = h - self.mu
             self.mu += rate * diff
             self.var += rate * (diff * (h - self.mu) - self.var)
-        z = np.clip((h - self.mu) / np.sqrt(self.var + 1e-12), -self.clip, self.clip)
+            if self.whiten:
+                self.C += rate * ((1.0 - rate) * np.outer(diff, diff) - self.C)
+                self.since += 1
+        if self.whiten and self.M is not None:
+            z = self.M @ (h - self.mu_bar)
+        else:
+            z = (h - self.mu) / np.sqrt(self.var + 1e-12)
+        z = np.clip(z, -self.clip, self.clip)
         return np.append(z, 1.0) / np.sqrt(self.d + 1)
+
+    def _refresh_whitening(self) -> None:
+        """M ← (C + εI)^(-1/2). 흔적이 0인 에피소드 경계에서만 부르고, Q가 보존되도록 W를 바꾼다."""
+        if self.M is None:
+            M_old, mu_old = np.diag(1.0 / np.sqrt(self.var + 1e-12)), self.mu.copy()
+        else:
+            M_old, mu_old = self.M, self.mu_bar
+        ev, U = np.linalg.eigh(self.C)
+        ev = np.maximum(ev, 0.0) + self.shrink * max(np.trace(self.C), 1e-12) / self.d
+        M_new = (U / np.sqrt(ev)) @ U.T
+        M_new_inv = (U * np.sqrt(ev)) @ U.T
+        Wz = self.W[:, :-1]
+        with np.errstate(all="ignore"):
+            WzM = Wz @ M_old
+            self.W[:, -1] += WzM @ (self.mu - mu_old)
+            self.W[:, :-1] = WzM @ M_new_inv
+        self.M, self.mu_bar, self.since = M_new, self.mu.copy(), 0
 
     # ---- 에피소드 ----
     def begin_episode(self) -> None:
+        if getattr(self, "whiten", False) and self.since >= self.refresh:
+            self._refresh_whitening()
         self.E[:] = 0.0
         self.Q_old = 0.0
         self.prev: tuple[np.ndarray, int] | None = None
