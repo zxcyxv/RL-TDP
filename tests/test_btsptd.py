@@ -80,3 +80,15 @@ def test_whitening_refresh_preserves_q():
         assert np.abs(q1 - q0).max() < 1e-9
         for _ in range(100):
             head.features(sample())
+
+
+def test_true_sr_bellman():
+    """M*(x) = x(x+1) + γ·M*(x+1) (원형)."""
+    from btsptd.exp2 import true_sr
+
+    cfg = Config()
+    X = input_matrix(cfg)
+    M = true_sr(cfg, X)
+    n = cfg.n_bins
+    for x in range(n):
+        assert np.abs(M[x] - (X[(x + 1) % n] + cfg.gamma * M[(x + 1) % n])).max() < 1e-9
