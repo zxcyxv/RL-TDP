@@ -181,8 +181,25 @@ def capacity() -> dict:
 
 # ---------------------------------------------------------------- 온라인 TD(λ)
 
-def learn(kind: str, width: int, batches: int, te: dict, seed: int = 0, log_every: int = 10) -> dict:
+def mean_trace_norm(feat: Feat, n_ep: int = 32, seed: int = 99) -> np.ndarray:
+    """채널별 평균 ‖e‖² (에피소드 전체 스텝). 학습 전에 한 번 재는 상수."""
+    rng = np.random.default_rng(seed)
+    v, x0 = sample(rng, n_ep)
+    q = q_of(positions(v, x0, T + 1))
+    f = feat(q, query_trace(q))
+    e = np.zeros((C, n_ep, feat.dim), complex)
+    acc = np.zeros(C)
+    for t in range(T):
+        e = HQ[:, None, None] * e + f[None, :, t]
+        acc += (np.abs(e) ** 2).sum(-1).mean(1)
+    return acc / T
+
+
+def learn(kind: str, width: int, batches: int, te: dict, seed: int = 0, log_every: int = 10,
+          norm: str = "sample") -> dict:
+    """norm = sample: α/‖e‖² 표본별 (사전 등록). global: α/평균‖e‖² 상수 (사후 수정)."""
     feat = Feat(kind, width, seed)
+    nbar = mean_trace_norm(feat).astype(np.float32)[:, None]
     S = np.zeros((C, N, feat.dim), np.complex64)
     g = G.astype(np.complex64)[:, None, None]
     hq = HQ.astype(np.complex64)[:, None, None]
@@ -200,7 +217,10 @@ def learn(kind: str, width: int, batches: int, te: dict, seed: int = 0, log_ever
             ft, fn = f[:, t], f[:, t + 1]
             e = hq * e + ft[None]
             d = qn[:, t + 1].T[None] + g * (S @ fn.T) - S @ ft.T       # [C, N, B]
-            w = ALPHA / (BATCH * (np.abs(e) ** 2).sum(-1))           # [C, B]
+            if norm == "sample":
+                w = ALPHA / (BATCH * (np.abs(e) ** 2).sum(-1))       # [C, B]
+            else:
+                w = np.broadcast_to(ALPHA / (BATCH * nbar), (C, BATCH))
             S += (d * w[:, None, :]) @ e
         if b % log_every == log_every - 1:
             curve.append(map_err(predict(S, f_small), te["M"][small]))
@@ -213,16 +233,17 @@ def _np(o):
     return o.item() if hasattr(o, "item") else str(o)
 
 
-def main(batches: int) -> None:
+def main(batches: int, norm: str = "sample") -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     te = eval_rows(episodes(2, 100))
     res = {}
     for name, (kind, width) in VARIANTS.items():
         t0 = time.time()
-        res[name] = learn(kind, width, batches, te)
+        res[name] = learn(kind, width, batches, te, norm=norm)
         r = {k: v for k, v in res[name].items() if k != "curve"}
         print(name, json.dumps(r, default=_np), f"{time.time() - t0:.0f}s", flush=True)
-    (OUT / "learn.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=_np))
+    fn = "learn.json" if norm == "sample" else f"learn_{norm}.json"
+    (OUT / fn).write_text(json.dumps(res, ensure_ascii=False, indent=1, default=_np))
 
 
 COLORS = {"Q0 cur": "#257de0", "Q1 relu(cur)": "#f47230", "Q2 hist": "#00b894", "Q3 relu(hist)": "#f2a600"}
@@ -282,4 +303,4 @@ if __name__ == "__main__":
             learn(kind, width, 2, te, log_every=10 ** 9)
             print(name, f"{(time.time() - t0) / 2:.2f}s/batch")
     else:
-        main(int(sys.argv[1]) if len(sys.argv) > 1 else 500)
+        main(int(sys.argv[1]) if len(sys.argv) > 1 else 500, sys.argv[2] if len(sys.argv) > 2 else "sample")
