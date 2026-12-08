@@ -38,3 +38,24 @@ def test_expected_update_symmetric():
     a = ag.S @ ag.e
     p_neg = np.minimum(cfg.p_max, cfg.n_ca1 * cfg.kappa * d * a / a.sum()).sum()
     assert abs(p_pos - p_neg) / p_pos < 1e-9
+
+
+def test_head_learns_delayed_choice():
+    """선택 뒤 3스텝 늦게 오는 보상을 흔적으로 배운다 (입력 크기 1e3에서도)."""
+    from btsptd.head import TraceQHead
+
+    rng = np.random.default_rng(0)
+    head = TraceQHead(d=4, n_slots=3, seed=0)
+    cues = rng.standard_normal((2, 4)) * 1e3
+    later = rng.standard_normal(4) * 1e3
+    correct = []
+    for ep in range(400):
+        c = int(rng.integers(2))
+        head.begin_episode()
+        k = head.act(cues[c], mask=np.array([True, True, False]))
+        for t in range(3):
+            head.observe(0.0, False)
+            head.act(later, mask=np.array([False, False, True]))
+        head.observe(float(k == c), True)
+        correct.append(k == c)
+    assert np.mean(correct[-100:]) > 0.9
