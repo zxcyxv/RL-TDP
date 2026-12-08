@@ -225,8 +225,54 @@ def main(batches: int) -> None:
     (OUT / "learn.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=_np))
 
 
+COLORS = {"Q0 cur": "#257de0", "Q1 relu(cur)": "#f47230", "Q2 hist": "#00b894", "Q3 relu(hist)": "#f2a600"}
+CAP_KEY = {"Q0 cur": "Q0 cur", "Q1 relu(cur)": "Q1 relu(cur)", "Q2 hist": "Q2 hist",
+           "Q3 relu(hist)": f"Q3 relu(hist) F={F_MAIN}"}
+
+
+def figures() -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    lr = json.loads((OUT / "learn.json").read_text())
+    cap = json.loads((OUT / "capacity.json").read_text())
+    FIG.mkdir(parents=True, exist_ok=True)
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
+    ax = axes[0]
+    for name, c in COLORS.items():
+        y = lr[name]["curve"]
+        x = np.arange(1, len(y) + 1) * 10 * BATCH * T / 1000
+        ax.plot(x, y, color=c, lw=1.6, label=f"{name} (TD)")
+        ax.axhline(cap[CAP_KEY[name]]["map_err"], color=c, lw=1.0, ls="--")
+        ax.annotate(name, (x[-1], y[-1]), xytext=(4, 0), textcoords="offset points", fontsize=7, va="center")
+    ax.set_yscale("log")
+    ax.set_xlabel("transitions (thousands)")
+    ax.set_ylabel("map error (test, 20 episodes)")
+    ax.set_title("TD learning (solid) vs ridge capacity (dashed)", fontsize=9)
+    ax.grid(alpha=0.25, lw=0.5)
+    ax.set_xlim(0, x[-1] * 1.18)
+    ax = axes[1]
+    centers = np.linspace(VMIN, VMAX, 5)[:-1] + (VMAX - VMIN) / 8
+    for name, c in COLORS.items():
+        ax.plot(centers, lr[name]["speed"], color=c, lw=1.6, marker="o", ms=5, label=name)
+        ax.plot(centers, cap[CAP_KEY[name]]["speed"], color=c, lw=1.0, ls="--", marker="o", ms=4, mfc="white")
+    ax.set_xlabel("speed bin center (bins/step)")
+    ax.set_ylabel("map error (test, 100 episodes)")
+    ax.set_title("error by speed: TD (solid) / capacity (dashed)", fontsize=9)
+    ax.set_ylim(0, None)
+    ax.grid(alpha=0.25, lw=0.5)
+    ax.legend(fontsize=7, frameon=False)
+    for a in axes:
+        a.spines[["top", "right"]].set_visible(False)
+    fig.tight_layout()
+    fig.savefig(FIG / "fig1_learning_and_speed.png", dpi=150)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
-    if sys.argv[1:] == ["capacity"]:
+    if sys.argv[1:] == ["fig"]:
+        figures()
+    elif sys.argv[1:] == ["capacity"]:
         OUT.mkdir(parents=True, exist_ok=True)
         (OUT / "capacity.json").write_text(json.dumps(capacity(), ensure_ascii=False, indent=1, default=_np))
     elif sys.argv[1:2] == ["time"]:

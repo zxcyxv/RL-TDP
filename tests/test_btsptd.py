@@ -92,3 +92,19 @@ def test_true_sr_bellman():
     n = cfg.n_bins
     for x in range(n):
         assert np.abs(M[x] - (X[(x + 1) % n] + cfg.gamma * M[(x + 1) % n])).max() < 1e-9
+
+
+def test_exp4_true_sr_and_trace():
+    from btsptd import exp4
+    rng = np.random.default_rng(0)
+    v, x0 = exp4.sample(rng, 2)
+    M = exp4.true_sr(v, x0, upto=4)
+    xs = exp4.positions(v, x0, 4 + 1200)
+    for n in range(2):
+        direct = sum(exp4.G[:, None] ** (k - 1) * exp4.q_of(xs[n, 2 + k])[None, :] for k in range(1, 1100))
+        assert np.abs(M[n, 2] - direct).max() < 1e-3 * np.abs(direct).max()
+        # Bellman: M_t = q_{t+1} + g·M_{t+1}
+        assert np.abs(M[n, 1] - (exp4.q_of(xs[n, 2])[None, :] + exp4.G[:, None] * M[n, 2])).max() < 1e-4
+    q = exp4.q_of(xs[:, :5])
+    z = exp4.query_trace(q)
+    assert np.allclose(z[:, 3], exp4.HQ[None, :, None] * z[:, 2] + q[:, 3, None, :], atol=1e-5)
