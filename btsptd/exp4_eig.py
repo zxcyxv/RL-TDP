@@ -22,7 +22,7 @@ def amat(kind, width, weight, tmin=0, n_ep=200, seed=5):
         out.append((ev.real.min(), (ev.real < 0).sum()))
     return out
 
-if __name__ == "__main__" and sys.argv[1:] != ["lstd"]:
+if __name__ == "__main__" and sys.argv[1:] == []:
   for kind, width in [("cur", 0), ("hist", 0), ("hist", 500)]:
     for weight in ("nlms", "plain"):
         for tmin in (0, BURN):
@@ -62,6 +62,38 @@ def lstd_main():
         res[name] = lstd(kind, width)
         print(name, json.dumps(res[name]), flush=True)
     (OUT / "lstd.json").write_text(json.dumps(res, indent=1))
+
+
+def spectrum():
+    """특징 공분산 스펙트럼과, 고유값이 큰 방향만 배웠을 때의 지도 오차 (사후 진단)."""
+    tr, te = eval_rows(episodes(1, 300)), eval_rows(episodes(2, 100))
+    # TD 학습 분포(모든 t)로 공분산
+    ep = episodes(3, 200)
+    for name, kind, w in [("Q0 cur", "cur", 0), ("Q3 relu(hist)", "hist", 2000)]:
+        feat = Feat(kind, w)
+        Fall = feat(ep["q"], ep["z"]).reshape(-1, feat.dim).astype(np.float64)
+        Sig = Fall.T @ Fall / len(Fall)
+        lam, U = np.linalg.eigh(Sig); lam, U = lam[::-1], U[:, ::-1]
+        frac = lam / lam.sum()
+        mu = Fall.mean(0); Sc = Sig - np.outer(mu, mu); lc = np.linalg.eigvalsh(Sc)[::-1]
+        print(f"{name}: top eig {frac[0]:.3f} of trace | cos(top eigvec, mean) {abs(U[:,0]@mu)/np.linalg.norm(mu):.3f}"
+              f" | #eig ≥ 1e-4·trace {np.sum(frac >= 1e-4)} | centered: top {lc[0]/lc.sum():.3f}, #≥1e-4 {np.sum(lc/lc.sum() >= 1e-4)}")
+        # 릿지 해를 고유방향별로 잘라 평가: 학습률 α/평균‖e‖² 로 50000 배치스텝 동안 시간상수 < 스텝 수인 방향만 배운다고 보면
+        A = feat(tr["q"], tr["z"]).reshape(tr["n"], -1).astype(np.float64)
+        At = feat(te["q"], te["z"]).reshape(te["n"], -1).astype(np.float64)
+        Y = tr["M"].reshape(tr["n"], -1); Y = np.c_[Y.real, Y.imag]
+        Z, Zt = A @ U, At @ U
+        for thr in (1e-2, 1e-3, 1e-4, 1e-5, 0):
+            k = int(np.sum(frac >= thr)) if thr > 0 else len(frac)
+            Gk = Z[:, :k].T @ Z[:, :k]
+            D = np.linalg.solve(Gk + 1e-5 * np.trace(Gk) / k * np.eye(k), Z[:, :k].T @ Y)
+            P = Zt[:, :k] @ D
+            Mh = (P[:, :C * N] + 1j * P[:, C * N:]).reshape(-1, C, N)
+            print(f"   directions with λ/trace ≥ {thr:g}: k={k:4d}  map error {map_err(Mh, te['M']):.3f}")
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["spectrum"]:
+    spectrum()
 
 
 if __name__ == "__main__" and sys.argv[1:] == ["lstd"]:
