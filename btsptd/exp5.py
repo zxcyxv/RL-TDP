@@ -232,3 +232,5 @@ if __name__ == "__main__":
         OUT.mkdir(parents=True, exist_ok=True)
         cfg = [(th, k, b / (1 - th)) for th in (0.93, 0.95, 0.97, 0.98) for k, b in ((1, 1.0), (8, 1.0), (8, 3.0))]
         (OUT / "capacity.json").write_text(json.dumps(capacity_main(cfg), ensure_ascii=False, indent=1, default=_np))
+    elif sys.argv[1:] == ["run"]:
+        run_main([(0.98, 8, 50.0), (0.98, 1, 50.0)])
