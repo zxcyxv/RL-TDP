@@ -234,3 +234,46 @@ if __name__ == "__main__":
         (OUT / "capacity.json").write_text(json.dumps(capacity_main(cfg), ensure_ascii=False, indent=1, default=_np))
     elif sys.argv[1:] == ["run"]:
         run_main([(0.98, 8, 50.0), (0.98, 1, 50.0)])
+
+
+# ---------------------------------------------------------------- 사후 진단: 표현이 좋으면 슬롯이 몇 개 드는가
+
+def host_sr(M: np.ndarray) -> np.ndarray:
+    """가장 좋은 경우의 상태 표현: 참 SR M*_t 자체 (미래가 비슷하면 가깝다). 실수부·허수부, 단위 길이."""
+    mm = M.reshape(*M.shape[:-2], C * N)
+    x = np.concatenate([mm.real, mm.imag], -1).astype(np.float32)
+    return x / np.linalg.norm(x, axis=-1, keepdims=True)
+
+
+def ideal_main(thetas=(0.7, 0.8, 0.9, 0.95), n_batches: int = 100) -> dict:
+    from .exp4 import true_sr
+    tr, te = eval_rows(episodes(1, 300)), eval_rows(episodes(2, 100))
+    res = {}
+    for theta in thetas:
+        t0 = time.time()
+        sl = Slots(theta, 1, 1.0, d=2 * C * N)
+        rng = np.random.default_rng(0)
+        for b in range(n_batches):
+            v, x0 = sample(rng, BATCH)
+            x = host_sr(true_sr(v, x0))
+            for t in range(T + 1):
+                sl.write(x[:, t])
+            if sl.full:
+                break
+        for k, bb in ((1, 1.0), (8, 1.0)):
+            sl.k, sl.beta = k, bb / (1 - theta)
+            A = sl(host_sr(tr["M"])).astype(np.float64)
+            Y = tr["M"].reshape(tr["n"], -1)
+            Gm = A.T @ A
+            D = np.linalg.solve(Gm + RIDGE * np.trace(Gm) / len(Gm) * np.eye(len(Gm)), A.T @ np.c_[Y.real, Y.imag])
+            P = sl(host_sr(te["M"])).astype(np.float64) @ D
+            Mh = (P[:, :C * N] + 1j * P[:, C * N:]).reshape(-1, C, N)
+            name = f"θ={theta} k={k}"
+            res[name] = dict(slots=sl.n, full=sl.full, map_err=map_err(Mh, te["M"]))
+            print(name, json.dumps(res[name]), f"{time.time() - t0:.0f}s", flush=True)
+    return res
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["ideal"]:
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "ideal.json").write_text(json.dumps(ideal_main(), ensure_ascii=False, indent=1, default=_np))
