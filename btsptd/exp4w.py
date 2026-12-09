@@ -70,6 +70,11 @@ def learn_w(lr: float, batches: int, te: dict, seed: int = 0, log_every: int = 1
             curve.append(map_err(predict(S, fs), te["M"][small]))
             drift.append(float(np.linalg.norm(W - W0) / np.linalg.norm(W0)))
             dead.append(float((~ms.any(0)).mean()))
+            print(f"lr={lr:g} batch {b + 1} trans {(b + 1) * BATCH * T // 1000}k map_err {curve[-1]:.3f} "
+                  f"W_drift {drift[-1]:.3f} dead {dead[-1]:.3f}", flush=True)
+            if not np.isfinite(curve[-1]):
+                print(f"lr={lr:g} NONFINITE — stop", flush=True)
+                break
     f_te, _ = feats(h_te, W)
     Mh = predict(S, f_te)
     return dict(lr=lr, map_err=map_err(Mh, te["M"]), speed=speed_err(Mh, te["M"], te["v"]),
