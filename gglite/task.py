@@ -88,6 +88,18 @@ class Task:
         self.seed = seed
         self.A, self.key_dir, self.click_cell = layout(layout_name)
         rng = np.random.default_rng(seed)
+        self.wall, self.free, self.syms, self.goal, self.dist, self.starts = self._make_map(rng)
+        self.scheme = int(rng.integers(2))              # 0: 방향키로 이동, 1: 옆 칸 클릭으로 이동
+        self.agent_shape, *self.sym_shapes = _shapes(rng, 1 + N_SYM)
+        self._finish_map()
+
+    def new_map(self, rng: np.random.Generator) -> None:
+        """지도(벽, 기호 위치, 시작 위치)만 새로 뽑는다. 모양, 목표 기호, 조작 방식은 그대로다."""
+        self.wall, self.free, self.syms, _, self.dist, self.starts = self._make_map(rng, self.goal)
+        self._finish_map()
+
+    def _make_map(self, rng, goal=None):
+        """goal이 None이면 목표 기호 번호도 뽑는다 (처음 지도. 난수를 쓰는 순서는 예전과 같다)."""
         while True:
             wall = rng.random((G, G)) < WALL_P
             free = [(r, c) for r in range(G) for c in range(G) if not wall[r, c]]
@@ -96,23 +108,22 @@ class Task:
             syms = self._place(rng, free)
             if syms is None:
                 continue
-            goal = int(rng.integers(N_SYM))
+            g = int(rng.integers(N_SYM)) if goal is None else goal
             dist = [self._bfs(wall, syms, s) for s in range(N_SYM)]
-            starts = [x for x in free if x not in syms and MIN_START_GOAL <= dist[goal][x] < np.inf
+            starts = [x for x in free if x not in syms and MIN_START_GOAL <= dist[g][x] < np.inf
                       and all(dist[s][x] >= MIN_START_SYM for s in range(N_SYM))]
             if len(starts) >= 5:
-                break
-        self.wall, self.free, self.syms, self.goal, self.dist, self.starts = wall, free, syms, goal, dist, starts
-        self.sym_at = {x: s for s, x in enumerate(syms)}
-        self.scheme = int(rng.integers(2))              # 0: 방향키로 이동, 1: 옆 칸 클릭으로 이동
-        self.agent_shape, *self.sym_shapes = _shapes(rng, 1 + N_SYM)
+                return wall, free, syms, g, dist, starts
+
+    def _finish_map(self) -> None:
+        self.sym_at = {x: s for s, x in enumerate(self.syms)}
         base = np.zeros((G * CP, G * CP), bool)
-        for r, c in zip(*np.nonzero(wall)):
+        for r, c in zip(*np.nonzero(self.wall)):
             base[r * CP:(r + 1) * CP, c * CP:(c + 1) * CP] = True
-        for s, (r, c) in enumerate(syms):
+        for s, (r, c) in enumerate(self.syms):
             base[r * CP:(r + 1) * CP, c * CP:(c + 1) * CP] |= self.sym_shapes[s]
         self.base = base
-        cells = free
+        cells = self.free
         self.nxt = {x: [self._move(x, a) for a in range(self.A)] for x in cells}     # 이동 표
         self.E = {x: self._prior(x) for x in cells if x not in self.sym_at}         # 사전분포 표
         self.oracle = {x: self._oracle(x) for x in cells if x not in self.sym_at}   # 참고용 최단 경로 행동

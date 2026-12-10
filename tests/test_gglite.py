@@ -164,3 +164,43 @@ def test_relative_threshold_tracks_similarity():
     assert s.threshold() == 0.9                                   # 처음에는 κ
     s.best = [0.6, 0.7, 0.8, 0.7]
     assert abs(s.threshold() - 0.9 * 0.7) < 1e-12                  # 그 뒤로는 κ × 중앙값
+
+
+def _lattice_transfer_rate(seed, inv, equi):
+    """지도 1에서 오라클 경로로 한 번 성공시킨 뒤, 새 지도의 모든 시작 위치에서 그리디(사전분포 균등)로 목표에 닿는 비율."""
+    from gglite.lattice import LatticeAgent
+    t = Task(seed)
+    ag = LatticeAgent(dict(gamma=0.9, tau=0.01, bonus=0.03, inv=inv, equi=equi), np.random.default_rng(1), "argmax",
+                      t.A, t.click_cell)
+    x = t.starts[0]
+    s = ag.see(t.render(x), x)
+    while True:                                                  # 지도 1: 오라클로 한 번 성공
+        a = t.oracle[x]
+        y, done, r = t.step(x, a)
+        s2 = ag.see(t.render(y), y)
+        ag.update(s, a, r, s2, None, done, 0)
+        if done:
+            break
+        x, s = y, s2
+    t.new_map(np.random.default_rng(seed + 7))
+    E = np.full(t.A, 1.0 / t.A)
+    wins = 0
+    for x0 in t.starts:                                          # 지도 2: 시작 위치마다 한 목숨 (배운 것은 이어짐)
+        x, s = x0, ag.see(t.render(x0), x0)
+        for _ in range(LIFE_MAX):
+            a = ag.act(s, E)
+            y, done, r = t.step(x, a)
+            s2 = ag.see(t.render(y), y)
+            ag.update(s, a, r, s2, None, done, 0)
+            if done:
+                wins += r > 0
+                break
+            x, s = y, s2
+    return wins / len(t.starts)
+
+
+def test_lattice_transfers_one_success_to_new_map():
+    """내용물 코드(불변)와 상대 행동(등변)으로 배우면, 한 번의 성공이 새 지도로 옮겨 간다. 둘 다 끄면 옮겨 가지 않는다."""
+    full = [_lattice_transfer_rate(s, True, True) for s in (300, 301, 302, 303)]
+    none = [_lattice_transfer_rate(s, False, False) for s in (300, 301, 302, 303)]
+    assert np.mean(full) >= 0.6 and np.mean(full) > np.mean(none) + 0.3, (full, none)

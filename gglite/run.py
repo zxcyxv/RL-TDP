@@ -49,7 +49,8 @@ class Agent:
         self.slots.reset()
         self.head.reset()
 
-    def see(self, x: np.ndarray) -> np.ndarray:
+    def see(self, x: np.ndarray, cell=None) -> np.ndarray:
+        """cell(에이전트 칸)은 이 머리가 쓰지 않는다 (격자 머리와 같은 호출 꼴)."""
         p = self.slots.write_read(x, self.keys.mu)
         self.keys.observe(x)
         return p
@@ -59,8 +60,18 @@ class Agent:
             self.head.see_prior(p, E, self.slots.n)
         pi = self.pol.pi(E, self.head.q(p, self.slots.n))
         if self.act_mode == "argmax":
+            if self.cfg.get("tie") == "random":          # 값이 똑같은 행동끼리는 무작위로 (실험 9부터)
+                best = np.flatnonzero(pi == pi.max())
+                return int(best[self.rng.integers(len(best))]) if len(best) > 1 else int(best[0])
             return int(np.argmax(pi))
         return int(self.rng.choice(self.A, p=pi))
+
+
+def make_agent(head: str, cfg: dict, rng: np.random.Generator, act: str, task: Task):
+    if head == "lattice":
+        from .lattice import LatticeAgent
+        return LatticeAgent(cfg, rng, act, task.A, task.click_cell)
+    return Agent(head, cfg, rng, act, task.A)
 
 
 def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict | None = None) -> dict:
@@ -71,7 +82,9 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
     - lives: single (기호에 닿으면 목숨 끝, LIFE_MAX에서 절단. 실험 1–8) 또는 multi (목표에 닿으면 +1을 받고
       무작위 시작 위치에서 같은 목숨을 이어 간다. 방해 기호에 닿으면 죽는다(머리에게 종료). life_cap에서 절단).
       multi의 판 점수는 대회 하네스처럼 가장 좋았던 목숨의 점수(목숨 안 목표 수의 최댓값)다.
-    - budget: 과제 하나의 결정 수 (기본 BUDGET)."""
+    - budget: 과제 하나의 결정 수 (기본 BUDGET).
+    - maps: fixed (지도가 과제 내내 같다. 실험 1–8) 또는 per_life (목숨마다 지도를 새로 뽑는다. 모양, 목표 기호,
+      조작 방식은 그대로)"""
     noise = noise or {}
     flip, r_fp, r_miss = noise.get("flip", 0.0), noise.get("r_fp", 0.0), noise.get("r_miss", 0.0)
     multi = noise.get("lives", "single") == "multi"
@@ -80,13 +93,15 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
     nrng = np.random.default_rng(10_000 + seed)
     task = Task(seed, noise.get("layout", "small"))
     rng = np.random.default_rng(ACT_SEED)
-    ag = Agent(head, cfg, rng, act, task.A)
+    ag = make_agent(head, cfg, rng, act, task)
+    per_life = noise.get("maps", "fixed") == "per_life"
+    mrng = np.random.default_rng(20_000 + seed)
     ag.new_task()
     sig = noise.get("blur", 0.0)
     base = (lambda c: blur(task.render(c), sig)) if sig else task.render      # 흐림: 가까운 위치끼리 화면이 겹침
     render = (lambda c: np.abs(base(c) - (nrng.random(D) < flip))) if flip else base
     x = task.new_life(rng)
-    p = ag.see(render(x))
+    p = ag.see(render(x), x)
     nb = -(-budget // BLOCK)
     lives, goals, blocks, t_life, plateaus, noops, life_goals = [], 0.0, np.zeros(nb), 0, 0, 0, 0
     curve = np.zeros(-(-budget // 100))             # 100결정 단위 목표 수
@@ -98,7 +113,7 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
         if multi and r > 0:                         # 득점: 같은 목숨이 무작위 시작 위치에서 이어진다
             y, done = task.new_life(rng), False
             life_goals += 1
-        p2 = ag.see(render(y))
+        p2 = ag.see(render(y), y)
         r_obs = r
         if r_miss and r > 0 and nrng.random() < r_miss:
             r_obs = 0.0
@@ -115,8 +130,10 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
             else:
                 lives.append((t_life, "goal" if r > 0 else ("other" if done else "timeout"), int(r > 0)))
             ag.head.new_life()
+            if per_life:
+                task.new_map(mrng)
             x = task.new_life(rng)
-            p = ag.see(render(x))
+            p = ag.see(render(x), x)
             t_life, life_goals = 0, 0
         else:
             x, p = y, p2
