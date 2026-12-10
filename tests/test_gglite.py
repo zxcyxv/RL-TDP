@@ -119,3 +119,16 @@ def test_plan_model_stays_valid_with_soft_slots():
     T = h.T[:, :6, :6]
     assert T.min() >= 0 and T.sum(1).max() <= 1 + 1e-5
     assert 0 <= h.D.min() and h.D.max() <= 1 and np.all(np.isfinite(h.V))
+
+
+def test_slot_key_averaging_denoises():
+    rng = np.random.default_rng(1)
+    base = (rng.random(D) < 0.2).astype(float)
+    k = KeyEncoder(D, center=False)
+    s = SlotMemory(D, 0.3, 1, 10.0, 8, avg_keys=True)
+    for _ in range(200):
+        x = np.abs(base - (rng.random(D) < 0.05))
+        s.write_read(x, k.mu)
+    assert s.n == 1
+    cos = s.K[0] @ base / (np.linalg.norm(s.K[0]) * np.linalg.norm(base))
+    assert cos > 0.95                                              # 키가 잡음 없는 원본 쪽으로 간다

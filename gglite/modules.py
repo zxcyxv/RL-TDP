@@ -30,16 +30,20 @@ class SlotMemory:
     """키 = 처음 저장할 때의 상태 x 그대로. 유사도는 지금의 μ로 둘 다 평균을 뺀 코사인이다.
 
     쓰기: 가장 비슷한 슬롯과의 코사인이 θ 미만이면 x를 새 슬롯으로 저장 (한 번에, 경사하강 없음).
+    avg_keys = True면, 새 슬롯을 만들지 않은 관측은 가장 비슷한 슬롯의 키를 그 관측 쪽으로 1/m만큼 옮긴다
+    (m = 그 슬롯에 들어온 관측 수, 즉 키 = 들어온 관측의 평균).
     읽기: p = 상위 k개 코사인에 softmax(β·cos), 나머지 0. Σp = 1.
     """
 
-    def __init__(self, d: int, theta: float, k: int, beta: float, nmax: int = 512):
-        self.d, self.theta, self.k, self.beta, self.nmax = d, theta, k, beta, nmax
+    def __init__(self, d: int, theta: float, k: int, beta: float, nmax: int = 512, avg_keys: bool = False):
+        self.d, self.theta, self.k, self.beta, self.nmax, self.avg_keys = d, theta, k, beta, nmax, avg_keys
         self.K = np.zeros((nmax, d), np.float64)
+        self.m = np.zeros(nmax, np.int64)
         self.reset()
 
     def reset(self) -> None:
         self.n = 0
+        self.m[:] = 0
 
     def _cos(self, x: np.ndarray, mu: np.ndarray) -> np.ndarray:
         kc = self.K[:self.n] - mu
@@ -52,8 +56,14 @@ class SlotMemory:
         if self.n == 0 or cos.max() < self.theta:
             if self.n < self.nmax:
                 self.K[self.n] = x
+                self.m[self.n] = 1
                 self.n += 1
                 cos = self._cos(x, mu)
+        elif self.avg_keys:
+            i = int(np.argmax(cos))
+            self.m[i] += 1
+            self.K[i] += (x - self.K[i]) / self.m[i]
+            cos = self._cos(x, mu)
         k = min(self.k, self.n)
         idx = np.argpartition(-cos, k - 1)[:k]
         v = self.beta * cos[idx]
