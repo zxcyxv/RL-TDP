@@ -26,6 +26,16 @@ BUDGET = 2000                 # 과제 하나의 결정 수
 PRIOR_GOOD, PRIOR_BAD, PRIOR_EPS = 3.0, -1.0, 0.1
 
 
+def blur(screen: np.ndarray, sigma: float) -> np.ndarray:
+    """화면(441)을 가우시안으로 흐린다 (가장자리 밖은 0). 가까운 위치끼리 화면이 겹치게 만드는 데 쓴다."""
+    n = G * CP
+    i = np.arange(n)
+    B = np.exp(-(i[:, None] - i[None, :]) ** 2 / (2 * sigma ** 2))
+    B /= np.exp(-np.arange(-n, n + 1) ** 2 / (2 * sigma ** 2)).sum()      # 커널 합 1 (가장자리 밖은 0으로 잘림)
+    img = screen.reshape(n, n)
+    return (B @ img @ B.T).ravel().astype(np.float32)
+
+
 def action_name(a: int) -> str:
     if a == WAIT:
         return "wait"

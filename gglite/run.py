@@ -15,7 +15,7 @@ import numpy as np
 
 from .heads import HEADS
 from .modules import KeyEncoder, Policy, SlotMemory
-from .task import A, BUDGET, D, LIFE_MAX, Task
+from .task import A, BUDGET, D, LIFE_MAX, Task, blur
 
 OUT = Path("runs/gglite")
 TRAIN = list(range(0, 20))
@@ -72,7 +72,9 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
     rng = np.random.default_rng(ACT_SEED)
     ag = Agent(head, cfg, rng, act)
     ag.new_task()
-    render = (lambda c: np.abs(task.render(c) - (nrng.random(D) < flip))) if flip else task.render
+    sig = noise.get("blur", 0.0)
+    base = (lambda c: blur(task.render(c), sig)) if sig else task.render      # 흐림: 가까운 위치끼리 화면이 겹침
+    render = (lambda c: np.abs(base(c) - (nrng.random(D) < flip))) if flip else base
     x = task.new_life(rng)
     p = ag.see(render(x))
     lives, goals, blocks, t_life, plateaus, noops = [], 0.0, np.zeros(BUDGET // BLOCK), 0, 0, 0
