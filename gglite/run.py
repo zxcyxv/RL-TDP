@@ -68,10 +68,11 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample") -> dict:
     ag.new_task()
     x = task.new_life(rng)
     p = ag.see(task.render(x))
-    lives, goals, blocks, t_life, plateaus = [], 0.0, np.zeros(BUDGET // BLOCK), 0, 0
+    lives, goals, blocks, t_life, plateaus, noops = [], 0.0, np.zeros(BUDGET // BLOCK), 0, 0, 0
     for t in range(BUDGET):
         a = task.oracle[x] if act == "oracle" else ag.act(p, task.E[x])
         y, done, r = task.step(x, a)
+        noops += int(y == x)
         t_life += 1
         p2 = ag.see(task.render(y))
         info = ag.head.update(p, a, r, p2, None if done else task.E[y], done, ag.slots.n)
@@ -92,7 +93,9 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample") -> dict:
     return dict(seed=seed, scheme=task.scheme, g100=100 * goals / BUDGET, blocks=(100 * blocks / BLOCK).tolist(),
                 g100_last=100 * float(blocks[2:].sum()) / (BUDGET - 2 * BLOCK), lives=len(lives),
                 success=float(np.mean(succ)) if succ else 0.0, first_success=first, post5=post5,
-                slots=ag.slots.n, plateaus=plateaus)
+                slots=ag.slots.n, plateaus=plateaus, noop_frac=noops / BUDGET,
+                life_seq="".join({"goal": "g", "other": "o", "timeout": "t"}[o] for _, o in lives),
+                life_len=float(np.mean([n for n, _ in lives])) if lives else None)
 
 
 def run_set(seeds, head, cfg, act="sample", tag=""):
