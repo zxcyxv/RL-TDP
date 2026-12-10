@@ -23,8 +23,11 @@ CONDITIONS = {
 }
 
 if __name__ == "__main__":
-    res = {"variants": VARIANTS, "conditions": CONDITIONS}
-    for cname, noise in CONDITIONS.items():
+    import sys
+    only = sys.argv[1:] or list(CONDITIONS)                  # 조건 일부만 다시 돌릴 때: python -m gglite.run4 onoise both
+    path = OUT / "exp4.json"
+    res = json.loads(path.read_text()) if path.exists() and sys.argv[1:] else {"variants": VARIANTS, "conditions": CONDITIONS}
+    for cname, noise in ((c, CONDITIONS[c]) for c in only):
         for vname, cfg in VARIANTS.items():
             rows = run_set(SEEDS, "plan", COMMON | cfg, "sample", f"{cname} {vname}", noise)
             res[f"{cname}/{vname}"] = dict(summary=summary(rows), rows=rows)

@@ -175,6 +175,13 @@ class PlanQ:
             self.see_prior(p2, E2, n)
         self.D[a, :n] += (float(done) - float(self.D[a, :n] @ pn)) * pn / nn
         self.R[a, :n] += (r - float(self.R[a, :n] @ pn)) * pn / nn
+        # 슬롯 활성이 퍼져 있으면(관측 잡음 등) 위의 쓰기가 범위를 벗어날 수 있다. 모델을 유효한 범위로 자른다:
+        # T 열은 [0, 1]이고 합 ≤ 1 (가치 반복이 수축하도록), D는 [0, 1], R은 [−1, 1]. 원-핫이면 아무것도 바꾸지 않는다.
+        cols = np.flatnonzero(pn > 0)
+        tc = np.clip(self.T[a, :n, cols], 0.0, 1.0)
+        self.T[a, :n, cols] = tc / np.maximum(tc.sum(0, keepdims=True), 1.0)
+        np.clip(self.D[a, :n], 0.0, 1.0, out=self.D[a, :n])
+        np.clip(self.R[a, :n], -1.0, 1.0, out=self.R[a, :n])
         self._plan(n)
         return {}
 
