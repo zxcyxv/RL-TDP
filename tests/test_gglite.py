@@ -80,3 +80,16 @@ def test_td_and_sr_learn_reward():
             h.update(_onehot(1), 2, 1.0, _onehot(2), None, True, 8)
     assert td.q(_onehot(1), 8)[2] > 0.9 and td.q(_onehot(0), 8)[1] > 0.5
     assert sr.rhat[2] > 0.99 and sr.q(_onehot(1), 8)[2] > 0.9 and sr.q(_onehot(0), 8)[1] > 0.5
+
+
+def test_plan_one_shot_spreads_value():
+    from gglite.heads import PlanQ
+    pol = Policy(0.1)
+    E = np.full(4, 0.25)
+    h = PlanQ(A=4, nmax=8, policy=pol, gamma=0.9, iters=10)   # γ 0.99면 "제자리" 행동의 값이 0.97로 거의 같다
+    h.see_prior(_onehot(0), E, 8)
+    h.update(_onehot(0), 1, 0.0, _onehot(1), E, False, 8)      # 0 --a1--> 1
+    h.update(_onehot(1), 2, 1.0, _onehot(2), None, True, 8)    # 1 --a2--> 목표 (끝, 보상 1)
+    q0, q1 = h.q(_onehot(0), 8), h.q(_onehot(1), 8)
+    assert abs(q1[2] - 1.0) < 1e-6 and q1[2] > q1[[0, 1, 3]].max() + 0.1
+    assert q0[1] > 0.5 and q0[1] > q0[[0, 2, 3]].max() + 0.05   # 한 번 겪은 경로로 값이 퍼진다

@@ -53,6 +53,8 @@ class Agent:
         return p
 
     def act(self, p: np.ndarray, E: np.ndarray) -> int:
+        if hasattr(self.head, "see_prior"):
+            self.head.see_prior(p, E, self.slots.n)
         pi = self.pol.pi(E, self.head.q(p, self.slots.n))
         if self.act_mode == "argmax":
             return int(np.argmax(pi))

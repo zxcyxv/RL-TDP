@@ -9,6 +9,9 @@
   포화 적격 흔적 (방금 한 짝은 1이라 그 짝의 오차를 한 번에 다 고친다). W는 [−w_max, w_max]로 묶는다.
 - SRQ: 행동별 후속 표상 Ψ[a] (다음 슬롯부터의 할인 점유), 보상 지도 r̂. Q(s, a) = r̂ᵀ·Ψ[a]·p.
   Ψ는 모든 전이에서 TD(λ)로 배우고 (보상이 없어도 배움), r̂는 도착한 화면에서 받은 보상으로 한 번에 쓴다.
+- PlanQ: 슬롯 모델을 한 번에 쓴다 — 전이 T[a] (처음에는 "제자리"), 종료 D[a], 보상 R[a], 슬롯별 사전분포.
+  가치는 사전분포를 기본 정책으로 둔 soft 가치 반복 (V = τ·log Σ E·exp(Q/τ), Q = R + γ·(1 − D)·V(T·p)),
+  이전 스텝의 V에서 이어서 매 결정마다 iters번. 행동 정책에 묶이지 않아 보상 한 번이 아는 전이를 따라 퍼진다.
 부트스트랩은 모두 사전분포에 대한 KL 정규화 정책 기준이다 (soft value, SR은 그 정책의 기댓값).
 """
 from __future__ import annotations
@@ -119,4 +122,51 @@ class SRQ:
         return {"delta": float(np.linalg.norm(err))}
 
 
-HEADS = {"none": NoLearn, "td": TDQ, "btsp": BTSPQ, "sr": SRQ}
+class PlanQ:
+    def __init__(self, A: int, nmax: int, policy: Policy, gamma: float, iters: int = 10, **_):
+        self.A, self.nmax, self.pol, self.gamma, self.iters = A, nmax, policy, gamma, iters
+        self.reset()
+
+    def reset(self) -> None:
+        self.T = np.broadcast_to(np.eye(self.nmax, dtype=np.float32), (self.A, self.nmax, self.nmax)).copy()
+        self.D = np.zeros((self.A, self.nmax), np.float32)          # 종료 확률
+        self.R = np.zeros((self.A, self.nmax), np.float32)          # 보상
+        self.logE = np.zeros((self.nmax, self.A))                    # 슬롯별 사전분포 (본 적 있는 것만)
+        self.known = np.zeros(self.nmax, bool)
+        self.V = np.zeros(self.nmax)
+
+    def new_life(self) -> None: ...
+
+    def see_prior(self, p, E, n) -> None:
+        i = int(np.argmax(p[:n]))
+        self.logE[i] = self.pol.log_prior(E)
+        self.known[i] = True
+
+    def _qall(self, n) -> np.ndarray:
+        vn = np.einsum("aji,j->ai", self.T[:, :n, :n], self.V[:n])  # [A, n]: 행동 a로 슬롯 i에서 간 곳의 가치
+        return self.R[:, :n] + self.gamma * (1 - self.D[:, :n]) * vn
+
+    def _plan(self, n) -> None:
+        k = self.known[:n]
+        for _ in range(self.iters):
+            q = self._qall(n)
+            z = self.logE[:n] + q.T / self.pol.tau                     # [n, A]
+            self.V[:n] = np.where(k, self.pol.tau * np.logaddexp.reduce(z, axis=1), 0.0)
+
+    def q(self, p, n) -> np.ndarray:
+        return self._qall(n) @ p[:n]
+
+    def update(self, p, a, r, p2, E2, done, n) -> dict:
+        pn = p[:n]
+        nn = float(pn @ pn) + EPS
+        if not done:
+            pred = self.T[a, :n, :n] @ pn
+            self.T[a, :n, :n] += np.outer(p2[:n] - pred, pn / nn).astype(np.float32)
+            self.see_prior(p2, E2, n)
+        self.D[a, :n] += (float(done) - float(self.D[a, :n] @ pn)) * pn / nn
+        self.R[a, :n] += (r - float(self.R[a, :n] @ pn)) * pn / nn
+        self._plan(n)
+        return {}
+
+
+HEADS = {"none": NoLearn, "td": TDQ, "btsp": BTSPQ, "sr": SRQ, "plan": PlanQ}
