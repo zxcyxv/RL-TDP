@@ -12,6 +12,7 @@
 - PlanQ: 슬롯 모델을 한 번에 쓴다 — 전이 T[a] (처음에는 "제자리"), 종료 D[a], 보상 R[a], 슬롯별 사전분포.
   가치는 사전분포를 기본 정책으로 둔 soft 가치 반복 (V = τ·log Σ E·exp(Q/τ), Q = R + γ·(1 − D)·V(T·p)),
   이전 스텝의 V에서 이어서 매 결정마다 iters번. 행동 정책에 묶이지 않아 보상 한 번이 아는 전이를 따라 퍼진다.
+  bonus > 0이면 안 해 본 (슬롯, 행동) 쌍의 Q에 bonus를 더한다 (결정론적 세계를 가정한 R-max 꼴의 낙관).
 부트스트랩은 모두 사전분포에 대한 KL 정규화 정책 기준이다 (soft value, SR은 그 정책의 기댓값).
 """
 from __future__ import annotations
@@ -123,8 +124,8 @@ class SRQ:
 
 
 class PlanQ:
-    def __init__(self, A: int, nmax: int, policy: Policy, gamma: float, iters: int = 10, **_):
-        self.A, self.nmax, self.pol, self.gamma, self.iters = A, nmax, policy, gamma, iters
+    def __init__(self, A: int, nmax: int, policy: Policy, gamma: float, iters: int = 10, bonus: float = 0.0, **_):
+        self.A, self.nmax, self.pol, self.gamma, self.iters, self.bonus = A, nmax, policy, gamma, iters, bonus
         self.reset()
 
     def reset(self) -> None:
@@ -134,6 +135,7 @@ class PlanQ:
         self.logE = np.zeros((self.nmax, self.A))                    # 슬롯별 사전분포 (본 적 있는 것만)
         self.known = np.zeros(self.nmax, bool)
         self.V = np.zeros(self.nmax)
+        self.N = np.zeros((self.A, self.nmax), np.int32)            # (행동, 슬롯) 시도 횟수
 
     def new_life(self) -> None: ...
 
@@ -144,7 +146,10 @@ class PlanQ:
 
     def _qall(self, n) -> np.ndarray:
         vn = np.einsum("aji,j->ai", self.T[:, :n, :n], self.V[:n])  # [A, n]: 행동 a로 슬롯 i에서 간 곳의 가치
-        return self.R[:, :n] + self.gamma * (1 - self.D[:, :n]) * vn
+        q = self.R[:, :n] + self.gamma * (1 - self.D[:, :n]) * vn
+        if self.bonus:
+            q = q + self.bonus * (self.N[:, :n] == 0)
+        return q
 
     def _plan(self, n) -> None:
         k = self.known[:n]
@@ -159,6 +164,7 @@ class PlanQ:
     def update(self, p, a, r, p2, E2, done, n) -> dict:
         pn = p[:n]
         nn = float(pn @ pn) + EPS
+        self.N[a, int(np.argmax(pn))] += 1
         if not done:
             pred = self.T[a, :n, :n] @ pn
             self.T[a, :n, :n] += np.outer(p2[:n] - pred, pn / nn).astype(np.float32)

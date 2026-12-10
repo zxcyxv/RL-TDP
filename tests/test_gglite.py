@@ -93,3 +93,14 @@ def test_plan_one_shot_spreads_value():
     q0, q1 = h.q(_onehot(0), 8), h.q(_onehot(1), 8)
     assert abs(q1[2] - 1.0) < 1e-6 and q1[2] > q1[[0, 1, 3]].max() + 0.1
     assert q0[1] > 0.5 and q0[1] > q0[[0, 2, 3]].max() + 0.05   # 한 번 겪은 경로로 값이 퍼진다
+
+
+def test_plan_bonus_prefers_untried():
+    from gglite.heads import PlanQ
+    pol = Policy(0.03)
+    E = np.full(4, 0.25)
+    h = PlanQ(A=4, nmax=8, policy=pol, gamma=0.9, iters=10, bonus=0.1)
+    h.see_prior(_onehot(0), E, 8)
+    h.update(_onehot(0), 0, 0.0, _onehot(0), E, False, 8)      # 행동 0은 제자리 (해 봄)
+    q = h.q(_onehot(0), 8)
+    assert q[1] > q[0] + 0.05 and abs(q[1] - q[3]) < 1e-9       # 안 해 본 행동이 낙관적으로 더 높다
