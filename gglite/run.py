@@ -37,10 +37,11 @@ class Agent:
 
     def __init__(self, head: str, cfg: dict, rng: np.random.Generator, act: str = "sample"):
         self.cfg, self.rng, self.act_mode = cfg, rng, act
+        nmax = cfg.get("nmax", NMAX)
         self.keys = KeyEncoder(D, cfg["center"])
-        self.slots = SlotMemory(D, cfg["theta"], cfg["k"], cfg["beta"], NMAX)
+        self.slots = SlotMemory(D, cfg["theta"], cfg["k"], cfg["beta"], nmax)
         self.pol = Policy(cfg["tau"], cfg["e_temp"])
-        self.head = HEADS[head](A=A, nmax=NMAX, policy=self.pol, **cfg)
+        self.head = HEADS[head](A=A, policy=self.pol, **(cfg | dict(nmax=nmax)))
 
     def new_task(self) -> None:
         self.keys.reset()
@@ -61,21 +62,32 @@ class Agent:
         return int(self.rng.choice(A, p=pi))
 
 
-def run_task(seed: int, head: str, cfg: dict, act: str = "sample") -> dict:
+def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict | None = None) -> dict:
+    """noise: flip (화면 픽셀이 스텝마다 뒤집힐 확률), r_fp (목표가 아닌 스텝에 보상 1로 잘못 읽을 확률),
+    r_miss (목표 도달을 0으로 잘못 읽을 확률). 머리는 잡음 섞인 것을 보고, 지표는 참 보상으로 센다."""
+    noise = noise or {}
+    flip, r_fp, r_miss = noise.get("flip", 0.0), noise.get("r_fp", 0.0), noise.get("r_miss", 0.0)
+    nrng = np.random.default_rng(10_000 + seed)
     task = Task(seed)
     rng = np.random.default_rng(ACT_SEED)
     ag = Agent(head, cfg, rng, act)
     ag.new_task()
+    render = (lambda c: np.abs(task.render(c) - (nrng.random(D) < flip))) if flip else task.render
     x = task.new_life(rng)
-    p = ag.see(task.render(x))
+    p = ag.see(render(x))
     lives, goals, blocks, t_life, plateaus, noops = [], 0.0, np.zeros(BUDGET // BLOCK), 0, 0, 0
     for t in range(BUDGET):
         a = task.oracle[x] if act == "oracle" else ag.act(p, task.E[x])
         y, done, r = task.step(x, a)
         noops += int(y == x)
         t_life += 1
-        p2 = ag.see(task.render(y))
-        info = ag.head.update(p, a, r, p2, None if done else task.E[y], done, ag.slots.n)
+        p2 = ag.see(render(y))
+        r_obs = r
+        if r_miss and r > 0 and nrng.random() < r_miss:
+            r_obs = 0.0
+        elif r_fp and r == 0 and nrng.random() < r_fp:
+            r_obs = 1.0
+        info = ag.head.update(p, a, r_obs, p2, None if done else task.E[y], done, ag.slots.n)
         plateaus += int(info.get("plateau", False))
         goals += r
         blocks[t // BLOCK] += r
@@ -83,7 +95,7 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample") -> dict:
             lives.append((t_life, "goal" if r > 0 else ("other" if done else "timeout")))
             ag.head.new_life()
             x = task.new_life(rng)
-            p = ag.see(task.render(x))
+            p = ag.see(render(x))
             t_life = 0
         else:
             x, p = y, p2
@@ -98,10 +110,10 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample") -> dict:
                 life_len=float(np.mean([n for n, _ in lives])) if lives else None)
 
 
-def run_set(seeds, head, cfg, act="sample", tag=""):
+def run_set(seeds, head, cfg, act="sample", tag="", noise=None):
     out, t0 = [], time.time()
     for i, s in enumerate(seeds):
-        r = run_task(s, head, cfg, act)
+        r = run_task(s, head, cfg, act, noise)
         out.append(r)
         print(f"{tag} task {s} ({i + 1}/{len(seeds)}) g100 {r['g100']:.2f} blocks {[round(b, 1) for b in r['blocks']]} "
               f"success {r['success']:.2f} first {r['first_success']} post5 {r['post5']} slots {r['slots']} "

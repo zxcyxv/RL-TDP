@@ -13,6 +13,7 @@
   가치는 사전분포를 기본 정책으로 둔 soft 가치 반복 (V = τ·log Σ E·exp(Q/τ), Q = R + γ·(1 − D)·V(T·p)),
   이전 스텝의 V에서 이어서 매 결정마다 iters번. 행동 정책에 묶이지 않아 보상 한 번이 아는 전이를 따라 퍼진다.
   bonus > 0이면 안 해 본 (슬롯, 행동) 쌍의 Q에 bonus를 더한다 (결정론적 세계를 가정한 R-max 꼴의 낙관).
+  avg = True면 모델 쓰기의 스텝을 1 대신 1/N(슬롯, 행동)으로 한다 (그 쌍에서 본 것의 평균, 잡음에 강함).
 부트스트랩은 모두 사전분포에 대한 KL 정규화 정책 기준이다 (soft value, SR은 그 정책의 기댓값).
 """
 from __future__ import annotations
@@ -124,8 +125,10 @@ class SRQ:
 
 
 class PlanQ:
-    def __init__(self, A: int, nmax: int, policy: Policy, gamma: float, iters: int = 10, bonus: float = 0.0, **_):
+    def __init__(self, A: int, nmax: int, policy: Policy, gamma: float, iters: int = 10, bonus: float = 0.0,
+                 avg: bool = False, **_):
         self.A, self.nmax, self.pol, self.gamma, self.iters, self.bonus = A, nmax, policy, gamma, iters, bonus
+        self.avg = avg
         self.reset()
 
     def reset(self) -> None:
@@ -163,8 +166,9 @@ class PlanQ:
 
     def update(self, p, a, r, p2, E2, done, n) -> dict:
         pn = p[:n]
-        nn = float(pn @ pn) + EPS
-        self.N[a, int(np.argmax(pn))] += 1
+        i = int(np.argmax(pn))
+        self.N[a, i] += 1
+        nn = (float(pn @ pn) + EPS) * (self.N[a, i] if self.avg else 1)
         if not done:
             pred = self.T[a, :n, :n] @ pn
             self.T[a, :n, :n] += np.outer(p2[:n] - pred, pn / nn).astype(np.float32)
