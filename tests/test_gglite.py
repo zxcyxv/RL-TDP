@@ -132,3 +132,10 @@ def test_slot_key_averaging_denoises():
     assert s.n == 1
     cos = s.K[0] @ base / (np.linalg.norm(s.K[0]) * np.linalg.norm(base))
     assert cos > 0.95                                              # 키가 잡음 없는 원본 쪽으로 간다
+
+
+def test_relative_threshold_tracks_similarity():
+    s = SlotMemory(4, 0.3, 1, 10.0, 8, kappa=0.9, warm=3)
+    assert s.threshold() == 0.9                                   # 처음에는 κ
+    s.best = [0.6, 0.7, 0.8, 0.7]
+    assert abs(s.threshold() - 0.9 * 0.7) < 1e-12                  # 그 뒤로는 κ × 중앙값

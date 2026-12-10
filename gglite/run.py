@@ -39,7 +39,8 @@ class Agent:
         self.cfg, self.rng, self.act_mode = cfg, rng, act
         nmax = cfg.get("nmax", NMAX)
         self.keys = KeyEncoder(D, cfg["center"])
-        self.slots = SlotMemory(D, cfg["theta"], cfg["k"], cfg["beta"], nmax, cfg.get("avg_keys", False))
+        self.slots = SlotMemory(D, cfg["theta"], cfg["k"], cfg["beta"], nmax, cfg.get("avg_keys", False),
+                                cfg.get("kappa", 0.0))
         self.pol = Policy(cfg["tau"], cfg["e_temp"])
         self.head = HEADS[head](A=A, policy=self.pol, **(cfg | dict(nmax=nmax)))
 
