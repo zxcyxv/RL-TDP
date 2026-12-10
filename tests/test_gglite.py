@@ -104,3 +104,18 @@ def test_plan_bonus_prefers_untried():
     h.update(_onehot(0), 0, 0.0, _onehot(0), E, False, 8)      # 행동 0은 제자리 (해 봄)
     q = h.q(_onehot(0), 8)
     assert q[1] > q[0] + 0.05 and abs(q[1] - q[3]) < 1e-9       # 안 해 본 행동이 낙관적으로 더 높다
+
+
+def test_plan_model_stays_valid_with_soft_slots():
+    from gglite.heads import PlanQ
+    rng = np.random.default_rng(0)
+    pol = Policy(0.01)
+    h = PlanQ(A=3, nmax=6, policy=pol, gamma=0.9, iters=5, bonus=0.03)
+    E = np.full(3, 1 / 3)
+    for _ in range(300):                                          # 퍼진 슬롯 활성으로 무작위 쓰기
+        p, p2 = rng.dirichlet(np.ones(6)), rng.dirichlet(np.ones(6))
+        h.see_prior(p, E, 6)
+        h.update(p, int(rng.integers(3)), float(rng.random() < 0.2), p2, E, bool(rng.random() < 0.1), 6)
+    T = h.T[:, :6, :6]
+    assert T.min() >= 0 and T.sum(1).max() <= 1 + 1e-5
+    assert 0 <= h.D.min() and h.D.max() <= 1 and np.all(np.isfinite(h.V))
