@@ -40,18 +40,39 @@ class Agent:
         nmax = cfg.get("nmax", NMAX)
         self.keys = KeyEncoder(D, cfg["center"])
         self.slots = SlotMemory(D, cfg["theta"], cfg["k"], cfg["beta"], nmax, cfg.get("avg_keys", False),
-                                cfg.get("kappa", 0.0))
+                                cfg.get("kappa", 0.0), read=cfg.get("read", "cosine"),
+                                radius_q=cfg.get("radius_q", 0.25))
         self.pol = Policy(cfg["tau"], cfg["e_temp"])
         self.head = HEADS[head](A=self.A, policy=self.pol, **(cfg | dict(nmax=nmax)))
+        self.last = None
 
     def new_task(self) -> None:
         self.keys.reset()
         self.slots.reset()
         self.head.reset()
+        self.last = None                                  # (직전 행동, 직전 슬롯 활성): 전이 모델의 사전 예측용
+
+    def new_life(self) -> None:
+        self.head.new_life()
+        self.slots.new_life()
+        self.last = None
+
+    def _prior(self):
+        """사전 예측 π = (1 − ε)·T[a]·p_prev + ε/n (계획 머리의 전이 모델. 다른 머리나 목숨 처음에는 없음)."""
+        n = self.slots.n
+        if not self.cfg.get("prior") or self.last is None or n == 0 or not hasattr(self.head, "T"):
+            return None
+        a, pp = self.last
+        pred = np.maximum(self.head.T[a, :n, :n] @ pp[:n], 0.0)
+        tot = pred.sum()
+        pred = pred / tot if tot > 0 else np.full(n, 1.0 / n)
+        eps = self.cfg.get("prior_eps", 0.1)
+        return (1 - eps) * pred + eps / n
 
     def see(self, x: np.ndarray, cell=None) -> np.ndarray:
         """cell(에이전트 칸)은 이 머리가 쓰지 않는다 (격자 머리와 같은 호출 꼴)."""
-        p = self.slots.write_read(x, self.keys.mu)
+        p = self.slots.write_read(x, self.keys.mu, self._prior())
+        self.last = None
         self.keys.observe(x)
         return p
 
@@ -62,9 +83,13 @@ class Agent:
         if self.act_mode == "argmax":
             if self.cfg.get("tie") == "random":          # 값이 똑같은 행동끼리는 무작위로 (실험 9부터)
                 best = np.flatnonzero(pi == pi.max())
-                return int(best[self.rng.integers(len(best))]) if len(best) > 1 else int(best[0])
-            return int(np.argmax(pi))
-        return int(self.rng.choice(self.A, p=pi))
+                a = int(best[self.rng.integers(len(best))]) if len(best) > 1 else int(best[0])
+            else:
+                a = int(np.argmax(pi))
+        else:
+            a = int(self.rng.choice(self.A, p=pi))
+        self.last = (a, p)
+        return a
 
 
 def make_agent(head: str, cfg: dict, rng: np.random.Generator, act: str, task: Task):
@@ -129,7 +154,7 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
                 lives.append((t_life, "death" if done else "cut", life_goals))
             else:
                 lives.append((t_life, "goal" if r > 0 else ("other" if done else "timeout"), int(r > 0)))
-            ag.head.new_life()
+            ag.new_life()
             if per_life:
                 task.new_map(mrng)
             x = task.new_life(rng)

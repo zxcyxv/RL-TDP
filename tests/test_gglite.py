@@ -204,3 +204,31 @@ def test_lattice_transfers_one_success_to_new_map():
     full = [_lattice_transfer_rate(s, True, True) for s in (300, 301, 302, 303)]
     none = [_lattice_transfer_rate(s, False, False) for s in (300, 301, 302, 303)]
     assert np.mean(full) >= 0.6 and np.mean(full) > np.mean(none) + 0.3, (full, none)
+
+
+def _walk(t, steps, rng):
+    """상태를 바꾸지 않는 걸음이 섞인 무작위 걷기 (칸 순서)."""
+    cells = [x for x in t.free if x not in t.sym_at]
+    x, out = cells[0], []
+    for _ in range(steps):
+        out.append(x)
+        if rng.random() > 0.4:
+            nb = [y for y in cells if abs(y[0] - x[0]) + abs(y[1] - x[1]) == 1]
+            x = nb[rng.integers(len(nb))] if nb else x
+    return out
+
+
+def test_likelihood_read_needs_no_centering():
+    """가능도 읽기는 평균을 빼지 않아도 칸마다 슬롯 하나를 만들고(공통 배경은 차이에서 지워짐), 화면 잡음에서도 크게 늘지 않는다."""
+    t, rng = Task(3), np.random.default_rng(0)
+    seq = _walk(t, 600, rng)
+    for flip, max_ratio in ((0.0, 1.0), (0.01, 1.6)):
+        s = SlotMemory(D, 0.3, 4, 10.0, 256, avg_keys=True, read="likelihood")
+        assign = {}
+        for x in seq:
+            obs = np.abs(t.render(x) - (rng.random(D) < flip)) if flip else t.render(x)
+            p = s.write_read(obs, None)
+            assign.setdefault(int(np.argmax(p)), []).append(x)
+        distinct = len(set(seq))
+        purity = sum(max(v.count(c) for c in set(v)) for v in assign.values()) / len(seq)
+        assert s.n <= max_ratio * distinct and purity >= 0.95, (flip, s.n, distinct, purity)
