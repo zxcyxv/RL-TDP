@@ -1,0 +1,82 @@
+import numpy as np
+
+from gglite.heads import BTSPQ, SRQ, TDQ
+from gglite.modules import KeyEncoder, Policy, SlotMemory
+from gglite.task import A, CLICK0, D, G, KEY0, LIFE_MAX, MIN_START_GOAL, N_SYM, Task
+
+
+def test_task_invariants():
+    for seed in range(10):
+        t = Task(seed)
+        assert len(t.syms) == N_SYM and 0 <= t.goal < N_SYM
+        for x in t.starts:
+            assert t.dist[t.goal][x] >= MIN_START_GOAL
+            # 오라클은 최단 거리만큼의 스텝으로 목표에 닿는다
+            y, steps = x, 0
+            while True:
+                y, done, r = t.step(y, t.oracle[y])
+                steps += 1
+                if done:
+                    break
+            assert r == 1.0 and steps == t.dist[t.goal][x] <= LIFE_MAX
+        for x, E in t.E.items():
+            assert abs(E.sum() - 1) < 1e-9 and E.min() > 0
+            # 사전분포의 1순위 행동은 가장 가까운 기호로 다가간다
+            tgt = int(np.argmin([t.dist[s][x] for s in range(N_SYM)]))
+            y = t.nxt[x][int(np.argmax(E))]
+            assert t.dist[tgt][y] < t.dist[tgt][x]
+        x = t.starts[0]
+        assert t.render(x).shape == (D,)
+
+
+def test_control_schemes():
+    for seed in range(20):
+        t = Task(seed)
+        x = t.starts[0]
+        keys_move = any(t.nxt[x][a] != x for a in range(KEY0, CLICK0))
+        clicks_move = any(t.nxt[x][a] != x for a in range(CLICK0, A))
+        assert (keys_move, clicks_move) in ((True, False), (False, True))
+        assert keys_move == (t.scheme == 0)
+
+
+def test_slots_centering():
+    t = Task(3)
+    cells = [x for x in t.free if x not in t.sym_at][:15]
+    for center, expect_many in ((True, True), (False, False)):
+        k, s = KeyEncoder(D, center), SlotMemory(D, 0.7, 4, 10.0, 64)
+        for x in cells:
+            p = s.write_read(t.render(x), k.mu)
+            k.observe(t.render(x))
+            assert abs(p.sum() - 1) < 1e-9
+        assert (s.n >= 10) == expect_many
+
+
+def _onehot(i, n=8):
+    v = np.zeros(n)
+    v[i] = 1
+    return v
+
+
+def test_btsp_one_shot_ramp():
+    pol = Policy(0.1)
+    h = BTSPQ(A=4, nmax=8, policy=pol, gamma=0.99, tau_et=1.2, theta_p=0.1, dt=0.2)
+    E = np.full(4, 0.25)
+    for i in range(4):                          # 상태 0→1→2→3, 매번 행동 0, 마지막에 보상
+        done = i == 3
+        h.update(_onehot(i), 0, 1.0 if done else 0.0, _onehot(i + 1), None if done else E, done, 8)
+    d = np.exp(-0.2 / 1.2)
+    np.testing.assert_allclose(h.W[0, :4], [d ** 3, d ** 2, d, 1.0], rtol=1e-9)
+
+
+def test_td_and_sr_learn_reward():
+    pol = Policy(0.1)
+    E = np.full(4, 0.25)
+    td = TDQ(A=4, nmax=8, policy=pol, gamma=0.99, alpha=0.3, lam=0.9)
+    sr = SRQ(A=4, nmax=8, policy=pol, gamma=0.99, alpha=0.3, lam=0.9)
+    for _ in range(50):
+        for h in (td, sr):
+            h.new_life()
+            h.update(_onehot(0), 1, 0.0, _onehot(1), E, False, 8)
+            h.update(_onehot(1), 2, 1.0, _onehot(2), None, True, 8)
+    assert td.q(_onehot(1), 8)[2] > 0.9 and td.q(_onehot(0), 8)[1] > 0.5
+    assert sr.rhat[2] > 0.99 and sr.q(_onehot(1), 8)[2] > 0.9 and sr.q(_onehot(0), 8)[1] > 0.5

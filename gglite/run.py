@@ -1,0 +1,163 @@
+"""실험 실행. 설계와 사전 예측: docs/gglite_exp1_design.md
+
+    python -m gglite.run baselines   # 학습 없음: 사전분포(샘플링, argmax), 최단 경로 오라클, 평균 빼기 유무별 슬롯 수
+    python -m gglite.run select      # 훈련 과제 20개로 머리별 설정 고르기
+    python -m gglite.run test        # 고른 설정으로 숨은 과제 20개
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+from .heads import HEADS
+from .modules import KeyEncoder, Policy, SlotMemory
+from .task import A, BUDGET, D, LIFE_MAX, Task
+
+OUT = Path("runs/gglite")
+TRAIN = list(range(0, 20))
+TEST = list(range(100, 120))
+ACT_SEED = 1                                    # 시작 위치와 행동 샘플링 시드 (restart 규칙: 시드 1)
+NMAX = 256
+BLOCK = 500
+
+COMMON = dict(gamma=0.99, tau=0.1, e_temp=1.0, theta=0.7, k=4, beta=10.0, center=True, dt=0.2)
+GRID = {
+    "td": [dict(alpha=a, lam=0.9) for a in (0.1, 0.3, 1.0)],
+    "btsp": [dict(tau_et=t, theta_p=th) for t in (0.6, 1.2, 2.4) for th in (0.1, 0.3)],
+    "sr": [dict(alpha=a, lam=0.9) for a in (0.1, 0.3, 1.0)],
+}
+
+
+class Agent:
+    """백본 대역이 주는 (상태 x, 사전분포 E)만 받는다. 키 → 슬롯 → 가치 머리 → 정책."""
+
+    def __init__(self, head: str, cfg: dict, rng: np.random.Generator, act: str = "sample"):
+        self.cfg, self.rng, self.act_mode = cfg, rng, act
+        self.keys = KeyEncoder(D, cfg["center"])
+        self.slots = SlotMemory(D, cfg["theta"], cfg["k"], cfg["beta"], NMAX)
+        self.pol = Policy(cfg["tau"], cfg["e_temp"])
+        self.head = HEADS[head](A=A, nmax=NMAX, policy=self.pol, **cfg)
+
+    def new_task(self) -> None:
+        self.keys.reset()
+        self.slots.reset()
+        self.head.reset()
+
+    def see(self, x: np.ndarray) -> np.ndarray:
+        p = self.slots.write_read(x, self.keys.mu)
+        self.keys.observe(x)
+        return p
+
+    def act(self, p: np.ndarray, E: np.ndarray) -> int:
+        pi = self.pol.pi(E, self.head.q(p, self.slots.n))
+        if self.act_mode == "argmax":
+            return int(np.argmax(pi))
+        return int(self.rng.choice(A, p=pi))
+
+
+def run_task(seed: int, head: str, cfg: dict, act: str = "sample") -> dict:
+    task = Task(seed)
+    rng = np.random.default_rng(ACT_SEED)
+    ag = Agent(head, cfg, rng, act)
+    ag.new_task()
+    x = task.new_life(rng)
+    p = ag.see(task.render(x))
+    lives, goals, blocks, t_life, plateaus = [], 0.0, np.zeros(BUDGET // BLOCK), 0, 0
+    for t in range(BUDGET):
+        a = task.oracle[x] if act == "oracle" else ag.act(p, task.E[x])
+        y, done, r = task.step(x, a)
+        t_life += 1
+        p2 = ag.see(task.render(y))
+        info = ag.head.update(p, a, r, p2, None if done else task.E[y], done, ag.slots.n)
+        plateaus += int(info.get("plateau", False))
+        goals += r
+        blocks[t // BLOCK] += r
+        if done or t_life >= LIFE_MAX:
+            lives.append((t_life, "goal" if r > 0 else ("other" if done else "timeout")))
+            ag.head.new_life()
+            x = task.new_life(rng)
+            p = ag.see(task.render(x))
+            t_life = 0
+        else:
+            x, p = y, p2
+    succ = [o == "goal" for _, o in lives]
+    first = succ.index(True) if any(succ) else None
+    post5 = float(np.mean(succ[first + 1:first + 6])) if first is not None and len(succ) > first + 1 else None
+    return dict(seed=seed, scheme=task.scheme, g100=100 * goals / BUDGET, blocks=(100 * blocks / BLOCK).tolist(),
+                g100_last=100 * float(blocks[2:].sum()) / (BUDGET - 2 * BLOCK), lives=len(lives),
+                success=float(np.mean(succ)) if succ else 0.0, first_success=first, post5=post5,
+                slots=ag.slots.n, plateaus=plateaus)
+
+
+def run_set(seeds, head, cfg, act="sample", tag=""):
+    out, t0 = [], time.time()
+    for i, s in enumerate(seeds):
+        r = run_task(s, head, cfg, act)
+        out.append(r)
+        print(f"{tag} task {s} ({i + 1}/{len(seeds)}) g100 {r['g100']:.2f} blocks {[round(b, 1) for b in r['blocks']]} "
+              f"success {r['success']:.2f} first {r['first_success']} post5 {r['post5']} slots {r['slots']} "
+              f"{time.time() - t0:.0f}s", flush=True)
+    return out
+
+
+def summary(rows) -> dict:
+    f = lambda k: float(np.mean([r[k] for r in rows if r[k] is not None])) if any(r[k] is not None for r in rows) else None
+    return {k: f(k) for k in ("g100", "g100_last", "success", "post5", "slots")} | {
+        "blocks": np.mean([r["blocks"] for r in rows], 0).round(2).tolist()}
+
+
+def _save(name, obj):
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / name).write_text(json.dumps(obj, ensure_ascii=False, indent=1))
+
+
+def baselines() -> None:
+    res = {}
+    for split, seeds in (("train", TRAIN), ("test", TEST)):
+        for name, act in (("prior_sample", "sample"), ("prior_argmax", "argmax"), ("oracle", "oracle")):
+            rows = run_set(seeds, "none", COMMON, act, f"{split} {name}")
+            res[f"{split}/{name}"] = dict(summary=summary(rows), rows=rows)
+            print(split, name, json.dumps(res[f"{split}/{name}"]["summary"]), flush=True)
+        rows = run_set(seeds, "none", COMMON | dict(center=False), "sample", f"{split} prior_sample_nocenter")
+        res[f"{split}/prior_sample_nocenter"] = dict(summary=summary(rows), rows=rows)
+        print(split, "nocenter slots", json.dumps(res[f"{split}/prior_sample_nocenter"]["summary"]), flush=True)
+    _save("baselines.json", res)
+
+
+def select() -> None:
+    res = {}
+    for head, grid in GRID.items():
+        for i, g in enumerate(grid):
+            cfg = COMMON | g
+            rows = run_set(TRAIN, head, cfg, "sample", f"select {head} {g}")
+            res[f"{head}/{i}"] = dict(head=head, cfg=g, summary=summary(rows), rows=rows)
+            print("select", head, g, json.dumps(res[f"{head}/{i}"]["summary"]), flush=True)
+            _save("select.json", res)
+    best = {}
+    for head in GRID:
+        cand = [v for v in res.values() if v["head"] == head]
+        best[head] = max(cand, key=lambda v: v["summary"]["g100"])["cfg"]
+    res["chosen"] = best
+    print("chosen", json.dumps(best), flush=True)
+    _save("select.json", res)
+
+
+def test() -> None:
+    chosen = json.loads((OUT / "select.json").read_text())["chosen"]
+    res = {"chosen": chosen}
+    rows = run_set(TEST, "none", COMMON, "sample", "test prior")
+    res["prior"] = dict(summary=summary(rows), rows=rows)
+    for head, g in chosen.items():
+        rows = run_set(TEST, head, COMMON | g, "sample", f"test {head} {g}")
+        res[head] = dict(cfg=g, summary=summary(rows), rows=rows)
+        print("test", head, json.dumps(res[head]["summary"]), flush=True)
+        _save("test.json", res)
+    _save("test.json", res)
+
+
+if __name__ == "__main__":
+    {"baselines": baselines, "select": select, "test": test}[sys.argv[1]]()
