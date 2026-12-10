@@ -35,14 +35,14 @@ GRID = {
 class Agent:
     """백본 대역이 주는 (상태 x, 사전분포 E)만 받는다. 키 → 슬롯 → 가치 머리 → 정책."""
 
-    def __init__(self, head: str, cfg: dict, rng: np.random.Generator, act: str = "sample"):
-        self.cfg, self.rng, self.act_mode = cfg, rng, act
+    def __init__(self, head: str, cfg: dict, rng: np.random.Generator, act: str = "sample", n_actions: int = A):
+        self.cfg, self.rng, self.act_mode, self.A = cfg, rng, act, n_actions
         nmax = cfg.get("nmax", NMAX)
         self.keys = KeyEncoder(D, cfg["center"])
         self.slots = SlotMemory(D, cfg["theta"], cfg["k"], cfg["beta"], nmax, cfg.get("avg_keys", False),
                                 cfg.get("kappa", 0.0))
         self.pol = Policy(cfg["tau"], cfg["e_temp"])
-        self.head = HEADS[head](A=A, policy=self.pol, **(cfg | dict(nmax=nmax)))
+        self.head = HEADS[head](A=self.A, policy=self.pol, **(cfg | dict(nmax=nmax)))
 
     def new_task(self) -> None:
         self.keys.reset()
@@ -60,31 +60,44 @@ class Agent:
         pi = self.pol.pi(E, self.head.q(p, self.slots.n))
         if self.act_mode == "argmax":
             return int(np.argmax(pi))
-        return int(self.rng.choice(A, p=pi))
+        return int(self.rng.choice(self.A, p=pi))
 
 
 def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict | None = None) -> dict:
-    """noise: flip (화면 픽셀이 스텝마다 뒤집힐 확률), r_fp (목표가 아닌 스텝에 보상 1로 잘못 읽을 확률),
-    r_miss (목표 도달을 0으로 잘못 읽을 확률). 머리는 잡음 섞인 것을 보고, 지표는 참 보상으로 센다."""
+    """noise: 환경 조건.
+    - flip (화면 픽셀이 스텝마다 뒤집힐 확률), r_fp (목표가 아닌 스텝에 보상 1로 잘못 읽을 확률),
+      r_miss (목표 도달을 0으로 잘못 읽을 확률). 머리는 잡음 섞인 것을 보고, 지표는 참 보상으로 센다.
+    - blur: 화면 흐림 σ. layout: 행동 배치 (small 54개, full 255개. task.layout).
+    - lives: single (기호에 닿으면 목숨 끝, LIFE_MAX에서 절단. 실험 1–8) 또는 multi (목표에 닿으면 +1을 받고
+      무작위 시작 위치에서 같은 목숨을 이어 간다. 방해 기호에 닿으면 죽는다(머리에게 종료). life_cap에서 절단).
+      multi의 판 점수는 대회 하네스처럼 가장 좋았던 목숨의 점수(목숨 안 목표 수의 최댓값)다.
+    - budget: 과제 하나의 결정 수 (기본 BUDGET)."""
     noise = noise or {}
     flip, r_fp, r_miss = noise.get("flip", 0.0), noise.get("r_fp", 0.0), noise.get("r_miss", 0.0)
+    multi = noise.get("lives", "single") == "multi"
+    budget = noise.get("budget", BUDGET)
+    cap = noise.get("life_cap", budget if multi else LIFE_MAX)
     nrng = np.random.default_rng(10_000 + seed)
-    task = Task(seed)
+    task = Task(seed, noise.get("layout", "small"))
     rng = np.random.default_rng(ACT_SEED)
-    ag = Agent(head, cfg, rng, act)
+    ag = Agent(head, cfg, rng, act, task.A)
     ag.new_task()
     sig = noise.get("blur", 0.0)
     base = (lambda c: blur(task.render(c), sig)) if sig else task.render      # 흐림: 가까운 위치끼리 화면이 겹침
     render = (lambda c: np.abs(base(c) - (nrng.random(D) < flip))) if flip else base
     x = task.new_life(rng)
     p = ag.see(render(x))
-    lives, goals, blocks, t_life, plateaus, noops = [], 0.0, np.zeros(BUDGET // BLOCK), 0, 0, 0
-    curve = np.zeros(BUDGET // 100)                 # 100결정 단위 목표 수
-    for t in range(BUDGET):
+    nb = -(-budget // BLOCK)
+    lives, goals, blocks, t_life, plateaus, noops, life_goals = [], 0.0, np.zeros(nb), 0, 0, 0, 0
+    curve = np.zeros(-(-budget // 100))             # 100결정 단위 목표 수
+    for t in range(budget):
         a = task.oracle[x] if act == "oracle" else ag.act(p, task.E[x])
         y, done, r = task.step(x, a)
         noops += int(y == x)
         t_life += 1
+        if multi and r > 0:                         # 득점: 같은 목숨이 무작위 시작 위치에서 이어진다
+            y, done = task.new_life(rng), False
+            life_goals += 1
         p2 = ag.see(render(y))
         r_obs = r
         if r_miss and r > 0 and nrng.random() < r_miss:
@@ -96,24 +109,32 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
         goals += r
         blocks[t // BLOCK] += r
         curve[t // 100] += r
-        if done or t_life >= LIFE_MAX:
-            lives.append((t_life, "goal" if r > 0 else ("other" if done else "timeout")))
+        if done or t_life >= cap:
+            if multi:
+                lives.append((t_life, "death" if done else "cut", life_goals))
+            else:
+                lives.append((t_life, "goal" if r > 0 else ("other" if done else "timeout"), int(r > 0)))
             ag.head.new_life()
             x = task.new_life(rng)
             p = ag.see(render(x))
-            t_life = 0
+            t_life, life_goals = 0, 0
         else:
             x, p = y, p2
-    succ = [o == "goal" for _, o in lives]
+    scores = [g for _, _, g in lives] + ([life_goals] if t_life else [])     # 끝나지 않은 마지막 목숨도 센다
+    succ = [g > 0 for _, _, g in lives]
     first = succ.index(True) if any(succ) else None
     post5 = float(np.mean(succ[first + 1:first + 6])) if first is not None and len(succ) > first + 1 else None
-    return dict(seed=seed, scheme=task.scheme, g100=100 * goals / BUDGET, blocks=(100 * blocks / BLOCK).tolist(),
-                g100_last=100 * float(blocks[2:].sum()) / (BUDGET - 2 * BLOCK), lives=len(lives),
-                g100_first600=float(curve[:6].sum()) / 6, curve=curve.tolist(),
+    blen = np.minimum(BLOCK, budget - BLOCK * np.arange(nb))
+    half = budget // 2
+    code = {"goal": "g", "other": "o", "timeout": "t", "death": "d", "cut": "c"}
+    return dict(seed=seed, scheme=task.scheme, g100=100 * goals / budget, blocks=(100 * blocks / blen).tolist(),
+                g100_last=100 * float(curve[half // 100:].sum()) / (budget - half) if budget % 200 == 0 else None,
+                lives=len(lives), g100_first600=float(curve[:6].sum()) / 6 if budget >= 600 else None,
+                curve=curve.tolist(), best_life=max(scores) if scores else 0, life_scores=scores,
                 success=float(np.mean(succ)) if succ else 0.0, first_success=first, post5=post5,
-                slots=ag.slots.n, plateaus=plateaus, noop_frac=noops / BUDGET,
-                life_seq="".join({"goal": "g", "other": "o", "timeout": "t"}[o] for _, o in lives),
-                life_len=float(np.mean([n for n, _ in lives])) if lives else None)
+                slots=ag.slots.n, plateaus=plateaus, noop_frac=noops / budget,
+                life_seq="".join(code[o] for _, o, _ in lives),
+                life_len=float(np.mean([n for n, _, _ in lives])) if lives else None)
 
 
 def run_set(seeds, head, cfg, act="sample", tag="", noise=None):

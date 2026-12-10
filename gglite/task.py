@@ -14,7 +14,7 @@ CP = 3                        # 칸 한 변의 픽셀 수
 D = (G * CP) ** 2             # 화면 차원 441
 N_SYM = 3                     # 기호 수 (목표 1, 방해 2)
 WAIT, KEY0, CLICK0 = 0, 1, 5  # 행동 번호: 대기, 방향키 4개 (위 아래 왼 오), 칸 클릭 49개 (행 우선)
-A = 1 + 4 + G * G             # 54
+A = 1 + 4 + G * G             # 54 (small 배치)
 DIRS = ((-1, 0), (1, 0), (0, -1), (0, 1))
 WALL_P = 0.2
 MIN_FREE = 30
@@ -24,6 +24,24 @@ MIN_START_SYM = 2             # 시작 위치에서 모든 기호까지 최단 �
 LIFE_MAX = 30                 # 목숨 하나의 결정 수 상한 (넘으면 절단)
 BUDGET = 2000                 # 과제 하나의 결정 수
 PRIOR_GOOD, PRIOR_BAD, PRIOR_EPS = 3.0, -1.0, 0.1
+
+# 행동 배치. small은 위의 54개. full은 대회와 같은 255개다:
+# 대기 1 + 키 59 + 화면 15 × 13 격자 클릭 195 (순서는 restart 브랜치 gga_local/local_agents/valen_agent.py와 같다).
+# full에서 방향키는 키 목록의 ArrowLeft, ArrowRight, ArrowUp, ArrowDown 자리(행동 3–6)이고, 나머지 키는 아무 일도 하지 않는다.
+# 클릭은 화면 위치 ((열 + 0.5)/15, (행 + 0.5)/13)가 속한 칸을 누른다. 칸마다 클릭 2–6개가 대응한다.
+FULL_GRID = (15, 13)
+
+
+def layout(name: str) -> tuple[int, dict, dict]:
+    """→ (행동 수, 방향키 행동 → 방향, 클릭 행동 → 칸)."""
+    if name == "small":
+        return A, {KEY0 + i: d for i, d in enumerate(DIRS)}, {CLICK0 + r * G + c: (r, c) for r in range(G) for c in range(G)}
+    if name == "full":
+        gx, gy = FULL_GRID
+        keys = {3: (0, -1), 4: (0, 1), 5: (-1, 0), 6: (1, 0)}
+        clicks = {60 + r * gx + c: (int((r + 0.5) / gy * G), int((c + 0.5) / gx * G)) for r in range(gy) for c in range(gx)}
+        return 1 + 59 + gx * gy, keys, clicks
+    raise ValueError(name)
 
 
 def blur(screen: np.ndarray, sigma: float) -> np.ndarray:
@@ -36,9 +54,15 @@ def blur(screen: np.ndarray, sigma: float) -> np.ndarray:
     return (B @ img @ B.T).ravel().astype(np.float32)
 
 
-def action_name(a: int) -> str:
+def action_name(a: int, layout_name: str = "small") -> str:
     if a == WAIT:
         return "wait"
+    if layout_name == "full":
+        n, keys, clicks = layout("full")
+        if a in clicks:
+            r, c = divmod(a - 60, FULL_GRID[0])
+            return f"click{r},{c}(cell{clicks[a]})"
+        return {3: "left", 4: "right", 5: "up", 6: "down"}.get(a, f"key{a}")
     if a < CLICK0:
         return ("up", "down", "left", "right")[a - KEY0]
     r, c = divmod(a - CLICK0, G)
@@ -60,8 +84,9 @@ def _shapes(rng: np.random.Generator, n: int) -> list[np.ndarray]:
 class Task:
     """과제 하나. seed가 같으면 같은 과제다."""
 
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, layout_name: str = "small"):
         self.seed = seed
+        self.A, self.key_dir, self.click_cell = layout(layout_name)
         rng = np.random.default_rng(seed)
         while True:
             wall = rng.random((G, G)) < WALL_P
@@ -88,7 +113,7 @@ class Task:
             base[r * CP:(r + 1) * CP, c * CP:(c + 1) * CP] |= self.sym_shapes[s]
         self.base = base
         cells = free
-        self.nxt = {x: [self._move(x, a) for a in range(A)] for x in cells}          # 이동 표
+        self.nxt = {x: [self._move(x, a) for a in range(self.A)] for x in cells}     # 이동 표
         self.E = {x: self._prior(x) for x in cells if x not in self.sym_at}         # 사전분포 표
         self.oracle = {x: self._oracle(x) for x in cells if x not in self.sym_at}   # 참고용 최단 경로 행동
 
@@ -131,11 +156,11 @@ class Task:
 
     # ---------------------------------------------------------------- 동역학
     def _move(self, x, a):
-        if self.scheme == 0 and KEY0 <= a < CLICK0:
-            dr, dc = DIRS[a - KEY0]
+        if self.scheme == 0 and a in self.key_dir:
+            dr, dc = self.key_dir[a]
             y = (x[0] + dr, x[1] + dc)
-        elif self.scheme == 1 and a >= CLICK0:
-            y = divmod(a - CLICK0, G)
+        elif self.scheme == 1 and a in self.click_cell:
+            y = self.click_cell[a]
             if abs(y[0] - x[0]) + abs(y[1] - x[1]) != 1:
                 return x
         else:
@@ -165,14 +190,14 @@ class Task:
         """일반 습관: 가장 가까운 기호로 다가간다 (목표인지는 모름). 조작 방식은 안다. 균등분포 10%를 섞는다."""
         ds = [self.dist[s][x] for s in range(N_SYM)]
         t = int(np.argmin(ds))
-        logit = np.full(A, PRIOR_BAD)
-        for a in range(A):
+        logit = np.full(self.A, PRIOR_BAD)
+        for a in range(self.A):
             y = self.nxt[x][a]
             if y != x and self.dist[t][y] < self.dist[t][x]:
                 logit[a] = PRIOR_GOOD
         e = np.exp(logit - logit.max())
-        return (1 - PRIOR_EPS) * e / e.sum() + PRIOR_EPS / A
+        return (1 - PRIOR_EPS) * e / e.sum() + PRIOR_EPS / self.A
 
     def _oracle(self, x) -> int:
-        d = [self.dist[self.goal][self.nxt[x][a]] if self.nxt[x][a] != x else np.inf for a in range(A)]
+        d = [self.dist[self.goal][self.nxt[x][a]] if self.nxt[x][a] != x else np.inf for a in range(self.A)]
         return int(np.argmin(d))

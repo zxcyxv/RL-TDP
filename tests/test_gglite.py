@@ -39,6 +39,31 @@ def test_control_schemes():
         assert keys_move == (t.scheme == 0)
 
 
+def test_full_layout():
+    """full 배치(255개)는 같은 시드에서 같은 지도·기호·조작 방식을 만들고, 행동만 대회 배치로 바뀐다."""
+    for seed in range(10):
+        s, f = Task(seed), Task(seed, "full")
+        assert f.A == 255 and len(f.click_cell) == 195
+        assert (s.wall == f.wall).all() and s.syms == f.syms and s.goal == f.goal and s.scheme == f.scheme
+        assert s.starts == f.starts
+        assert set(f.click_cell.values()) == {(r, c) for r in range(G) for c in range(G)}   # 모든 칸을 누를 수 있다
+        for x in f.starts:
+            moves = [a for a in range(f.A) if f.nxt[x][a] != x]
+            assert moves and all((a in f.key_dir) == (f.scheme == 0) for a in moves)
+            y, steps = x, 0
+            while True:
+                y, done, r = f.step(y, f.oracle[y])
+                steps += 1
+                if done:
+                    break
+            assert r == 1.0 and steps == f.dist[f.goal][x]
+        for x, E in f.E.items():
+            assert abs(E.sum() - 1) < 1e-9
+            tgt = int(np.argmin([f.dist[k][x] for k in range(N_SYM)]))
+            y = f.nxt[x][int(np.argmax(E))]
+            assert f.dist[tgt][y] < f.dist[tgt][x]
+
+
 def test_slots_centering():
     t = Task(3)
     cells = [x for x in t.free if x not in t.sym_at][:15]
