@@ -79,6 +79,7 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
     x = task.new_life(rng)
     p = ag.see(render(x))
     lives, goals, blocks, t_life, plateaus, noops = [], 0.0, np.zeros(BUDGET // BLOCK), 0, 0, 0
+    curve = np.zeros(BUDGET // 100)                 # 100결정 단위 목표 수
     for t in range(BUDGET):
         a = task.oracle[x] if act == "oracle" else ag.act(p, task.E[x])
         y, done, r = task.step(x, a)
@@ -94,6 +95,7 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
         plateaus += int(info.get("plateau", False))
         goals += r
         blocks[t // BLOCK] += r
+        curve[t // 100] += r
         if done or t_life >= LIFE_MAX:
             lives.append((t_life, "goal" if r > 0 else ("other" if done else "timeout")))
             ag.head.new_life()
@@ -107,6 +109,7 @@ def run_task(seed: int, head: str, cfg: dict, act: str = "sample", noise: dict |
     post5 = float(np.mean(succ[first + 1:first + 6])) if first is not None and len(succ) > first + 1 else None
     return dict(seed=seed, scheme=task.scheme, g100=100 * goals / BUDGET, blocks=(100 * blocks / BLOCK).tolist(),
                 g100_last=100 * float(blocks[2:].sum()) / (BUDGET - 2 * BLOCK), lives=len(lives),
+                g100_first600=float(curve[:6].sum()) / 6, curve=curve.tolist(),
                 success=float(np.mean(succ)) if succ else 0.0, first_success=first, post5=post5,
                 slots=ag.slots.n, plateaus=plateaus, noop_frac=noops / BUDGET,
                 life_seq="".join({"goal": "g", "other": "o", "timeout": "t"}[o] for _, o in lives),
@@ -118,16 +121,21 @@ def run_set(seeds, head, cfg, act="sample", tag="", noise=None):
     for i, s in enumerate(seeds):
         r = run_task(s, head, cfg, act, noise)
         out.append(r)
-        print(f"{tag} task {s} ({i + 1}/{len(seeds)}) g100 {r['g100']:.2f} blocks {[round(b, 1) for b in r['blocks']]} "
+        print(f"{tag} task {s} ({i + 1}/{len(seeds)}) g100 {r['g100']:.2f} first600 {r['g100_first600']:.2f} "
+              f"blocks {[round(b, 1) for b in r['blocks']]} "
               f"success {r['success']:.2f} first {r['first_success']} post5 {r['post5']} slots {r['slots']} "
               f"{time.time() - t0:.0f}s", flush=True)
     return out
 
 
 def summary(rows) -> dict:
-    f = lambda k: float(np.mean([r[k] for r in rows if r[k] is not None])) if any(r[k] is not None for r in rows) else None
-    return {k: f(k) for k in ("g100", "g100_last", "success", "post5", "slots")} | {
+    f = lambda k: (float(np.mean([r[k] for r in rows if r.get(k) is not None]))
+                   if any(r.get(k) is not None for r in rows) else None)
+    out = {k: f(k) for k in ("g100", "g100_last", "g100_first600", "success", "post5", "slots")} | {
         "blocks": np.mean([r["blocks"] for r in rows], 0).round(2).tolist()}
+    if all("curve" in r for r in rows):
+        out["curve"] = np.mean([r["curve"] for r in rows], 0).round(2).tolist()
+    return out
 
 
 def _save(name, obj):
