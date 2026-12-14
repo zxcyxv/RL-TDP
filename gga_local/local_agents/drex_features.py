@@ -10,6 +10,10 @@ and `readout` R [255, 5120] (fp32): R[a] is option a's row. Backbone in 8-bit (3
   g       [n_options, 5120] fp32: for each option a, the mean over the tokens of option a's text in the prompt
           (the line "CODE: click 60% 40%" of the Options list, without the code token and the ": " after it)
           of the hidden states after layer MID, from the same forward pass that gives E.
+
+`with_img(...)` (2026-12-13 head, HEAD_MODE=img_window) gives
+  h_img   [360, 5120] fp32: the screen tokens' hidden states after layer MID (24 x 15 tokens, row by row from the
+          top left), from the same forward pass that gives E, and the grid (rows 15, cols 24).
 """
 from __future__ import annotations
 
@@ -112,9 +116,8 @@ class DrexFeatures:
         self._span_lens = [len(sp) for sp in spans]
         return spans
 
-    @torch.inference_mode()
-    def with_g(self, state: str, question: dict, images: list):
-        """probs (list, option order), g [n, hidden] fp32 on the GPU, h_mid, h_last, token spans."""
+    def _forward_all(self, state: str, question: dict, images: list):
+        """One forward pass keeping the hidden states after layer MID at every position: batch, logits, H [L, hidden]."""
         self._cap.clear()
         self._full_mid = True
         try:
@@ -122,11 +125,48 @@ class DrexFeatures:
             logits = self.model(batch)
         finally:
             self._full_mid = False
+        return batch, logits, self._cap.pop("mid_all")
+
+    def image_positions(self, batch) -> tuple[torch.Tensor, int, int]:
+        """Positions of the screen tokens in the prompt, and the token grid (rows, cols).
+
+        The 768 x 480 frame is cut into 16 px patches (48 x 30) and merged 2 x 2 into 24 x 15 = 360 tokens, laid out
+        row by row from the top left (rows 15, cols 24). The positions are found by the image token id, not by a fixed
+        offset; the grid comes from image_grid_thw when the processor gives it, else IMG_ROWS x IMG_COLS (15 x 24)."""
+        ids = batch.inputs["input_ids"][0]
+        proc = self.model.processor
+        img_id = getattr(proc, "image_token_id", None)
+        if img_id is None:
+            img_id = self.tok.convert_tokens_to_ids(getattr(proc, "image_token", "<|image_pad|>"))
+        pos = (ids == img_id).nonzero().flatten()
+        thw = batch.inputs["image_grid_thw"] if "image_grid_thw" in batch.inputs else None
+        if thw is not None:
+            merge = int(getattr(getattr(proc, "image_processor", None), "merge_size", 2))
+            rows, cols = int(thw[0][1]) // merge, int(thw[0][2]) // merge
+        else:
+            rows, cols = int(os.environ.get("IMG_ROWS", "15")), int(os.environ.get("IMG_COLS", "24"))
+        if len(pos) != rows * cols:
+            raise ValueError(f"screen tokens: found {len(pos)} with id {img_id}, grid {rows} x {cols}")
+        return pos, rows, cols
+
+    @torch.inference_mode()
+    def with_img(self, state: str, question: dict, images: list):
+        """probs (list, option order), h_img [rows * cols, hidden] fp32 on the GPU (the screen tokens after layer MID,
+        row by row from the top left), (rows, cols). Same forward pass and E as with_g; g is not computed."""
+        batch, logits, H = self._forward_all(state, question, images)
+        n = batch.counts[0]
+        probs = (logits / self.temperature).softmax(-1)[0, :n].cpu().tolist()
+        pos, rows, cols = self.image_positions(batch)
+        return probs, H[pos].float(), (rows, cols)
+
+    @torch.inference_mode()
+    def with_g(self, state: str, question: dict, images: list):
+        """probs (list, option order), g [n, hidden] fp32 on the GPU, h_mid, h_last, token spans."""
+        batch, logits, H = self._forward_all(state, question, images)
         n = batch.counts[0]
         probs = (logits / self.temperature).softmax(-1)[0, :n].cpu().tolist()
         ids = batch.inputs["input_ids"][0].tolist()
         spans = self.option_spans(ids, question)
-        H = self._cap.pop("mid_all")
         idx = torch.tensor([t for sp in spans for t in sp], device=H.device)
         seg = torch.tensor([i for i, sp in enumerate(spans) for _ in sp], device=H.device)
         g = torch.zeros(n, H.shape[1], device=H.device, dtype=torch.float32)

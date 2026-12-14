@@ -54,7 +54,23 @@ HEAD_UPDATE=rls (user, 2026-12-12 evening): RLS-TD(lambda) (Xu, He and Hu 2002) 
     update  theta <- theta + K delta,   P <- (P - K (d^T P)) / MU
   RLS_MU (default 0.999): forgetting, memory about 1 / (1 - MU) decisions. RLS_P0 (default 0.5): P = P0 I at
   the start of a game (|phi|^2 = 2, so the first update corrects about half of delta, as beta 0.5).
-G_DIR (optional): if set, g of every decision is saved as in drex_g_rec_agent.py.
+HEAD_MODE=img_window (user, 2026-12-13; restored 2026-12-14 from the 12-13 session's description, the code was lost):
+  the key of a click comes from the screen tokens instead of g. Same forward pass, E as above.
+  h          [360, 5120] the screen tokens after layer 32 (DrexFeatures.with_img): the 768 x 480 frame, 16 px patches
+             48 x 30 merged 2 x 2 into 24 x 15 tokens, row by row from the top left.
+  v_j        for each screen token j: u_j = h_j / |h_j|; subtract the mean of u over this screen's 360 tokens; update
+             mu_pos[j] <- mu_pos[j] + max(1/n, 0.001) (that - mu_pos[j]) (this screen first, n = decisions so far in this
+             game; kept across lives, 0 at a new game); subtract mu_pos[j]; v_j = that / |that|.
+             At the first decision of a game the result is 0, so every click's key is 0.
+  p(c)       for each of the 195 clicks c (page fractions x, y): the token holding the click is row int(15 y), col
+             int(24 x); p(c) is the mean of v over the 5 x 5 token window around it (IMG_R = 2), tokens off the page
+             left out (a corner click averages 3 x 3). x(c) = p(c) / |p(c)|.
+  x(s, a)    [5120 + 60]: a click is [x(c); 0 x 60]; wait and the 59 key options are [0 x 5120; one-hot 60]. Clicks and
+             keys use different coordinates, so their inner product is always 0. g is not used (not computed).
+  Q, pi      Q(s, a) = b + w . x(s, a), w [5180] and b 0 at the start of a game, kept across lives; pi ∝ E exp(Q / tau).
+  update     as center_bias: traces e <- gamma lambda e + x(s, a_taken), e_b <- gamma lambda e_b + 1;
+             w <- w + beta delta e / |e|^2, b <- b + beta delta / e_b. Only HEAD_UPDATE=ntd.
+G_DIR (optional): if set, g of every decision is saved as in drex_g_rec_agent.py (not in img_window mode).
 """
 from __future__ import annotations
 
@@ -79,13 +95,17 @@ LAMBDA = float(os.environ.get("HEAD_LAMBDA", "0.8"))
 BETA = float(os.environ.get("HEAD_BETA", "0.5"))
 TAU = float(os.environ.get("HEAD_TAU", "1.0"))
 MODE = os.environ.get("HEAD_MODE", "raw")
-assert MODE in ("raw", "center_bias", "center_bias_unit", "center_std_unit"), MODE
+assert MODE in ("raw", "center_bias", "center_bias_unit", "center_std_unit", "img_window"), MODE
 UPDATE = os.environ.get("HEAD_UPDATE", "ntd")
 assert UPDATE in ("ntd", "rls"), UPDATE
 assert not (UPDATE == "rls" and MODE == "raw"), "rls needs a centered mode"
+assert not (UPDATE == "rls" and MODE == "img_window"), "img_window uses the normalized delta rule only"
 RLS_MU = float(os.environ.get("RLS_MU", "0.999"))
 RLS_P0 = float(os.environ.get("RLS_P0", "0.5"))
 EPS = 1e-12
+IMG_R = int(os.environ.get("IMG_R", "2"))                 # img_window: window radius in screen tokens (5 x 5)
+CLICK = [i for i, nm in enumerate(NAMES) if OPTIONS[nm] is not None and not isinstance(OPTIONS[nm][0], str)]
+OTHER = [i for i in range(len(NAMES)) if i not in set(CLICK)]   # wait and the key options (one-hot in img_window)
 
 
 def symlog(x: float) -> float:
@@ -96,7 +116,9 @@ class Agent:
     def __init__(self):
         self.f = DrexFeatures()
         self.dev = self.f.readout.device
-        self.dim = self.f.readout.shape[1]
+        self.hidden = self.f.readout.shape[1]
+        self.dim = self.hidden + (len(OTHER) if MODE == "img_window" else 0)
+        self.A = None                                   # img_window: [195, rows * cols] window means, built once
         self.rng = random.Random(int(os.environ.get("SAMPLE_SEED", "1")))
         gd = os.environ.get("G_DIR")
         self.gdir = Path(gd) if gd else None
@@ -118,12 +140,43 @@ class Agent:
             self.phi_prev = None
         self.mu = torch.zeros(self.dim, device=self.dev)
         self.var = torch.zeros(self.dim, device=self.dev)
+        self.mu_pos = None                              # img_window: [rows * cols, hidden] running mean per token
         self.n = 0
         self.q_prev = None
         self.score_prev = None
         self.turn = 0
         self.last_action = 'none'
         self.lives = 0
+
+    def _window_matrix(self, rows: int, cols: int) -> torch.Tensor:
+        """A [195, rows * cols]: row c averages the 5 x 5 token window around the token holding click c."""
+        A = torch.zeros(len(CLICK), rows * cols, device=self.dev)
+        for k, i in enumerate(CLICK):
+            cx, cy = OPTIONS[NAMES[i]]
+            r0, c0 = min(int(rows * cy), rows - 1), min(int(cols * cx), cols - 1)
+            js = [r * cols + c for r in range(max(0, r0 - IMG_R), min(rows, r0 + IMG_R + 1))
+                  for c in range(max(0, c0 - IMG_R), min(cols, c0 + IMG_R + 1))]
+            A[k, js] = 1.0 / len(js)
+        return A
+
+    def _img_features(self, h: torch.Tensor, rows: int, cols: int) -> torch.Tensor:
+        """x(s, a) [255, hidden + 60] from the screen tokens h [rows * cols, hidden] (HEAD_MODE=img_window)."""
+        if self.A is None or self.A.shape[1] != rows * cols:
+            self.A = self._window_matrix(rows, cols)
+        u = h / h.norm(dim=1, keepdim=True).clamp_min(1e-6)
+        u = u - u.mean(0, keepdim=True)                 # the part every token of this screen shares
+        self.n += 1
+        if self.mu_pos is None:
+            self.mu_pos = torch.zeros_like(u)
+        self.mu_pos += max(1.0 / self.n, 0.001) * (u - self.mu_pos)
+        v = u - self.mu_pos                             # the part each position carries in this game
+        v = v / v.norm(dim=1, keepdim=True).clamp_min(1e-6)
+        pc = self.A @ v
+        xc = pc / pc.norm(dim=1, keepdim=True).clamp_min(1e-6)
+        x = torch.zeros(len(NAMES), self.dim, device=self.dev)
+        x[CLICK, :self.hidden] = xc
+        x[OTHER, self.hidden + torch.arange(len(OTHER), device=self.dev)] = 1.0
+        return x
 
     def _update(self, delta: float):
         en = float(self.e @ self.e)
@@ -179,9 +232,12 @@ class Agent:
         frame.thumbnail((768, 768))
         state = (f"Brief: {obs.info['description']}\nControls: {obs.info['controls']}\n"
                  f"Previous action: {self.last_action}")
-        p, g, _, _, _ = self.f.with_g(state, QUESTION, [frame])
-        if self.gdir:
-            np.save(self.gdir / f"g_{self.k:05d}.npy", g.half().cpu().numpy())
+        if MODE == "img_window":
+            p, h_img, (rows, cols) = self.f.with_img(state, QUESTION, [frame])
+        else:
+            p, g, _, _, _ = self.f.with_g(state, QUESTION, [frame])
+            if self.gdir:
+                np.save(self.gdir / f"g_{self.k:05d}.npy", g.half().cpu().numpy())
 
         # reward and the TD update of the transition that ends here
         score = obs.info.get('local_value')
@@ -193,7 +249,10 @@ class Agent:
         r = 0.0 if score is None or self.score_prev is None else symlog(max(0.0, score - self.score_prev))
         if score is not None:
             self.score_prev = score
-        if MODE != "raw":
+        if MODE == "img_window":
+            x = self._img_features(h_img, rows, cols)
+            bias = lambda: self.b
+        elif MODE != "raw":
             self.n += 1
             self.mu += max(1.0 / self.n, 0.001) * (g.mean(0) - self.mu)
             rho = max(1.0 / self.n, 0.001)
